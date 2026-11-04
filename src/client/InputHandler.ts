@@ -18,6 +18,9 @@ import {
 import { ReplaySpeedMultiplier } from "./utilities/ReplaySpeedMultiplier";
 import { GameView, UnitView } from "./view";
 
+// The build hotkey steps 1 → 5 → 10 … and wraps to 1 past this.
+const HOTKEY_MULTIPLIER_CYCLE_MAX = 50;
+
 export class MouseUpEvent implements GameEvent {
   constructor(
     public readonly x: number,
@@ -1613,8 +1616,10 @@ export class InputHandler {
           // first jump goes 1 -> 5 as before
           this.uiState.upgradeMultiplier =
             currentMultiplier === 1 ? 5 : currentMultiplier + 5;
-          // allow going back to 1 quickly by using hotkey.
-          if (this.uiState.upgradeMultiplier > MAX_UPGRADE_AMOUNT) {
+          // allow going back to 1 quickly by using hotkey. The hotkey keeps
+          // the original 50 cycle; big amounts come from the radial menu's
+          // max slot.
+          if (this.uiState.upgradeMultiplier > HOTKEY_MULTIPLIER_CYCLE_MAX) {
             this.uiState.upgradeMultiplier = 1;
           }
           break;

@@ -940,7 +940,12 @@ export class BuildPreviewController implements Controller {
   ): BuildableUnit | null {
     if (!buildableUnit) return null;
     return preventStacking
-      ? { ...buildableUnit, canUpgrade: false, upgradeCosts: undefined }
+      ? {
+          ...buildableUnit,
+          canUpgrade: false,
+          upgradeCosts: undefined,
+          upgradeCostTail: undefined,
+        }
       : buildableUnit;
   }
 

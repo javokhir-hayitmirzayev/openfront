@@ -178,8 +178,15 @@ export interface PublicGameModifiers {
 }
 
 // Largest bulk-purchase amount an intent may carry (mirrored by the intent
-// schemas' max). Also the length of BuildableUnit.upgradeCosts.
-export const MAX_UPGRADE_AMOUNT = 50;
+// schemas' max). Local fork: raised from 50 to 1,000,000.
+export const MAX_UPGRADE_AMOUNT = 1_000_000;
+
+// How many levels BuildableUnit.upgradeCosts prices one by one. Past this,
+// every level costs BuildableUnit.upgradeCostTail. Every unit price formula
+// in EngineConfig reaches its flat cap within a handful of levels, so this is
+// exact — it keeps buildableUnits() from building a 1M-entry list on every
+// mouse move.
+export const PRICED_UPGRADE_LEVELS = 64;
 
 export interface UnitInfo {
   maxHealth?: number;
@@ -356,10 +363,13 @@ export interface BuildableUnit {
   canUpgrade: number | false;
   type: PlayerBuildableUnitType;
   cost: Gold;
-  // Cumulative cost of upgrading 1..MAX_UPGRADE_AMOUNT times (upgrade costs
-  // escalate per level, so a bulk total is NOT cost * amount). Only set when
-  // canUpgrade is not false.
+  // Cumulative cost of upgrading 1..PRICED_UPGRADE_LEVELS times (upgrade
+  // costs escalate per level, so a bulk total is NOT cost * amount). Only set
+  // when canUpgrade is not false.
   upgradeCosts?: Gold[];
+  // Price of each further level once upgradeCosts runs out. Set together with
+  // upgradeCosts.
+  upgradeCostTail?: Gold;
   overlappingRailroads: TileRef[];
   ghostRailPaths: TileRef[][];
 }
@@ -367,25 +377,52 @@ export interface BuildableUnit {
 // Total price of buying `amount` of a buildable in one intent. Upgrades use
 // the escalating totals from core; flat-cost units (nukes) scale linearly.
 export function bulkCost(bu: BuildableUnit, amount: number): Gold {
-  return bu.upgradeCosts?.[amount - 1] ?? bu.cost * BigInt(amount);
+  const totals = bu.upgradeCosts;
+  if (totals === undefined) {
+    return bu.cost * BigInt(amount);
+  }
+  if (amount <= totals.length) {
+    return totals[amount - 1];
+  }
+  // Past the priced levels: flat price per level. Without a tail (older
+  // callers), stay on the old linear fallback.
+  if (bu.upgradeCostTail === undefined || totals.length === 0) {
+    return bu.cost * BigInt(amount);
+  }
+  return (
+    totals[totals.length - 1] +
+    bu.upgradeCostTail * BigInt(amount - totals.length)
+  );
 }
 
 // Largest amount (up to MAX_UPGRADE_AMOUNT) whose bulk total fits in `gold`.
 // 0 when not even a single purchase is affordable.
 export function maxBulkAmount(bu: BuildableUnit, gold: Gold): number {
+  const totals = bu.upgradeCosts;
+  if (totals === undefined) {
+    // Flat price (nukes): solve directly instead of looping to 1M.
+    if (bu.cost <= 0n) return MAX_UPGRADE_AMOUNT;
+    const n = gold / bu.cost;
+    return n >= BigInt(MAX_UPGRADE_AMOUNT) ? MAX_UPGRADE_AMOUNT : Number(n);
+  }
   let max = 0;
-  for (let n = 1; n <= MAX_UPGRADE_AMOUNT; n++) {
-    // Never price upgrades past the shipped totals — beyond the array,
-    // bulkCost would silently fall back to linear pricing.
-    if (bu.upgradeCosts !== undefined && n > bu.upgradeCosts.length) {
-      break;
-    }
-    if (bulkCost(bu, n) > gold) {
-      break;
+  const priced = Math.min(totals.length, MAX_UPGRADE_AMOUNT);
+  for (let n = 1; n <= priced; n++) {
+    if (totals[n - 1] > gold) {
+      return max;
     }
     max = n;
   }
-  return max;
+  // Every priced level fits. Without a tail, never price past the shipped
+  // totals.
+  const tail = bu.upgradeCostTail;
+  if (tail === undefined || max === 0 || max >= MAX_UPGRADE_AMOUNT) {
+    return max;
+  }
+  const room = MAX_UPGRADE_AMOUNT - max;
+  if (tail <= 0n) return MAX_UPGRADE_AMOUNT;
+  const extra = (gold - totals[max - 1]) / tail;
+  return extra >= BigInt(room) ? MAX_UPGRADE_AMOUNT : max + Number(extra);
 }
 
 // Fixed mid-ladder steps for the bulk menus. Bombs come in smaller batches

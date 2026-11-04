@@ -11,6 +11,7 @@ import {
   Gold,
   MAX_UPGRADE_AMOUNT,
   PlayerBuildable,
+  PRICED_UPGRADE_LEVELS,
   PlayerBuildableUnitType,
   PlayerID,
   PlayerInfo,
@@ -1553,14 +1554,19 @@ export class PlayerImpl implements Player {
       // Cumulative bulk-upgrade totals. Each upgrade raises the unit's level
       // and the constructed count, so step n costs the same as if the player
       // already had n extra units — cost(mg, this, n).
+      // Only the first PRICED_UPGRADE_LEVELS are listed; past that every
+      // level costs upgradeCostTail (all price formulas are flat by then).
       let upgradeCosts: Gold[] | undefined;
+      let upgradeCostTail: Gold | undefined;
       if (canUpgrade !== false) {
-        upgradeCosts = new Array<Gold>(MAX_UPGRADE_AMOUNT);
+        const priced = Math.min(MAX_UPGRADE_AMOUNT, PRICED_UPGRADE_LEVELS);
+        upgradeCosts = new Array<Gold>(priced);
         let total = 0n;
-        for (let n = 0; n < MAX_UPGRADE_AMOUNT; n++) {
+        for (let n = 0; n < priced; n++) {
           total += config.unitInfo(u).cost(mg, this, n);
           upgradeCosts[n] = total;
         }
+        upgradeCostTail = config.unitInfo(u).cost(mg, this, priced);
       }
 
       result[i] = {
@@ -1569,6 +1575,7 @@ export class PlayerImpl implements Player {
         canUpgrade,
         cost,
         upgradeCosts,
+        upgradeCostTail,
         overlappingRailroads: buildNew
           ? rail.overlappingRailroads(u, canBuild as TileRef)
           : [],
