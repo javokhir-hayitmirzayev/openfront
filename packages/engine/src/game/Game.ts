@@ -275,6 +275,7 @@ export interface Unit extends UnitLike {
   // SAMs & Missile Silos
   launch(): void;
   reloadMissile(): void;
+  reloadMissiles(count: number): void;
   isInCooldown(): boolean;
   missileTimerQueue(): number[];
   samLauncherState(): SamLauncherState | undefined;

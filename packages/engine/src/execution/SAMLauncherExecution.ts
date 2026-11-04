@@ -368,16 +368,19 @@ export class SAMLauncherExecution implements Execution {
       this.player = this.sam.owner();
     }
 
-    while (this.sam.missileTimerQueue().length > 0) {
-      const frontTime = this.sam.missileTimerQueue()[0];
-      const cooldown =
-        this.mg.config().SAMCooldown() - (this.mg.ticks() - frontTime);
-
-      if (cooldown > 0) {
-        break;
-      }
-      this.sam.reloadMissile();
+    // Reload every tube whose cooldown is over, in one step. The queue holds
+    // launch ticks in order, so the expired ones are a prefix.
+    const queue = this.sam.missileTimerQueue();
+    const cooldownTicks = this.mg.config().SAMCooldown();
+    const now = this.mg.ticks();
+    let expired = 0;
+    while (
+      expired < queue.length &&
+      cooldownTicks - (now - queue[expired]) <= 0
+    ) {
+      expired++;
     }
+    this.sam.reloadMissiles(expired);
     if (this.sam.isInCooldown()) {
       return;
     }

@@ -587,6 +587,15 @@ export class UnitImpl implements Unit {
     this.mg.addUpdate(this.toUpdate());
   }
 
+  // Reload the `count` oldest tubes in one step. Same end state as calling
+  // reloadMissile() `count` times, but one splice and one update instead of
+  // `count` shifts: at level 1,000,000 the shifts alone froze the tick.
+  reloadMissiles(count: number): void {
+    if (count <= 0) return;
+    this._missileTimerQueue.splice(0, count);
+    this.mg.addUpdate(this.toUpdate());
+  }
+
   setTargetTile(targetTile: TileRef | undefined) {
     this._targetTile = targetTile;
   }

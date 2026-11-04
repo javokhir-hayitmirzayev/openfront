@@ -61,13 +61,11 @@ export class PortExecution implements Execution {
       return;
     }
 
-    const ports = this.tradingPorts();
-
-    if (ports.length === 0) {
+    const port = this.pickTradingPort();
+    if (port === null) {
       return;
     }
 
-    const port = this.random.randElement(ports);
     this.mg.addExecution(
       new TradeShipExecution(this.port.owner(), this.port, port),
     );
@@ -113,8 +111,34 @@ export class PortExecution implements Execution {
   }
 
   // It's a probability list, so if an element appears twice it's because it's
-  // twice more likely to be picked later.
+  // twice more likely to be picked later. Expands weightedTradingPorts();
+  // only for small levels (tests) — the game itself picks by weight.
   tradingPorts(): Unit[] {
+    const list: Unit[] = [];
+    for (const { port, weight } of this.weightedTradingPorts()) {
+      for (let i = 0; i < weight; i++) list.push(port);
+    }
+    return list;
+  }
+
+  // Pick a trade partner with the same odds and the same random draw as
+  // randElement(tradingPorts()): each port's copies sit together in that list,
+  // so walking cumulative weights lands on the same port. Avoids building a
+  // list with millions of entries for high-level ports.
+  pickTradingPort(): Unit | null {
+    const weighted = this.weightedTradingPorts();
+    let total = 0;
+    for (const w of weighted) total += w.weight;
+    if (total === 0) return null;
+    let r = this.random.nextInt(0, total);
+    for (const w of weighted) {
+      if (r < w.weight) return w.port;
+      r -= w.weight;
+    }
+    return weighted[weighted.length - 1].port;
+  }
+
+  weightedTradingPorts(): { port: Unit; weight: number }[] {
     const sourceComponents = new Set<number>();
     for (const neighbor of this.mg.neighbors(this.port!.tile())) {
       if (!this.mg.isWater(neighbor)) continue;
@@ -138,24 +162,28 @@ export class PortExecution implements Execution {
         );
       });
 
-    const weightedPorts: Unit[] = [];
+    const weightedPorts: { port: Unit; weight: number }[] = [];
 
     for (const [i, otherPort] of ports.entries()) {
-      const expanded = new Array(otherPort.level()).fill(otherPort);
-      weightedPorts.push(...expanded);
+      // One share per level.
+      let shares = 1;
       const tooClose =
         this.mg.manhattanDist(this.port!.tile(), otherPort.tile()) <
         this.mg.config().tradeShipShortRangeDebuff();
       const closeBonus =
         i < this.mg.config().proximityBonusPortsNb(ports.length);
       if (!tooClose && closeBonus) {
-        // If the port is close, but not too close, add it again
+        // If the port is close, but not too close, count it again
         // to increase the chances of trading with it.
-        weightedPorts.push(...expanded);
+        shares++;
       }
       if (!tooClose && this.port!.owner().isFriendly(otherPort.owner())) {
-        weightedPorts.push(...expanded);
+        shares++;
       }
+      weightedPorts.push({
+        port: otherPort,
+        weight: otherPort.level() * shares,
+      });
     }
     return weightedPorts;
   }
