@@ -295,7 +295,18 @@ export async function copyToClipboard(
   timeout = 2000,
 ): Promise<void> {
   try {
-    await navigator.clipboard.writeText(text);
+    // navigator.clipboard only exists on https:// and localhost. Over plain
+    // http on the LAN (this fork's private games) fall back to the old
+    // execCommand copy, which still works there.
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (clipboardErr) {
+        if (!legacyCopy(text)) throw clipboardErr;
+      }
+    } else if (!legacyCopy(text)) {
+      throw new Error("Clipboard is not available on this page");
+    }
     if (onSuccess) onSuccess();
     if (onReset) {
       setTimeout(() => {
@@ -305,6 +316,27 @@ export async function copyToClipboard(
   } catch (err) {
     console.warn("Failed to copy to clipboard", err);
     throw err;
+  }
+}
+
+// Copy through a hidden textarea and document.execCommand("copy").
+// Deprecated, but the only copy that works outside a secure context.
+function legacyCopy(text: string): boolean {
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.top = "0";
+  area.style.left = "0";
+  area.style.opacity = "0";
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  } finally {
+    area.remove();
   }
 }
 
