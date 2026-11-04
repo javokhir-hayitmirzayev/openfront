@@ -213,7 +213,14 @@ export function matchmakingSite(): string | undefined {
 }
 
 export function serverListUrl(site: string): string {
-  return `${getApiBase()}/cluster.json?site=${encodeURIComponent(site)}`;
+  const base = getApiBase();
+  // Local fork: with no API running (the dev default), ask our own dev server.
+  // It answers 404 ("reachable, no list"), so the client uses its known
+  // servers and does not grey out Create Lobby / join over a missing backend.
+  if (base === "http://localhost:8787") {
+    return `/cluster.json?site=${encodeURIComponent(site)}`;
+  }
+  return `${base}/cluster.json?site=${encodeURIComponent(site)}`;
 }
 
 /**
