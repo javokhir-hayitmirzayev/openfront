@@ -21,6 +21,23 @@ import { GameView, UnitView } from "./view";
 // The build hotkey steps 1 → 5 → 10 … and wraps to 1 past this.
 const HOTKEY_MULTIPLIER_CYCLE_MAX = 50;
 
+// Hold a build key this long and the bulk amount starts climbing, one step
+// every BUILD_HOLD_STEP_MS, until the key is released or the player cannot
+// afford more. A tap (released sooner) keeps the 1 → 5 → … → 50 cycle.
+export const BUILD_HOLD_DELAY_MS = 350;
+export const BUILD_HOLD_STEP_MS = 120;
+
+// Next amount while a build key is held: 10, 50, then +50 to 1,000, +500 to
+// 10,000, +5,000 to 100,000, +50,000 after. About 11 s from 1 to 1,000,000.
+export function nextHoldAmount(n: number): number {
+  if (n < 10) return 10;
+  if (n < 50) return 50;
+  if (n < 1_000) return n + 50;
+  if (n < 10_000) return n + 500;
+  if (n < 100_000) return n + 5_000;
+  return n + 50_000;
+}
+
 export class MouseUpEvent implements GameEvent {
   constructor(
     public readonly x: number,
@@ -384,6 +401,16 @@ export class InputHandler {
    * `initializePointerAndKeyboardEvents()`. */
   private listenerAbort: AbortController | null = null;
   private activeKeys = new Set<string>();
+  // A build key being held down (see BUILD_HOLD_DELAY_MS).
+  private buildHold: {
+    code: string;
+    delay: ReturnType<typeof setTimeout>;
+    ramp: ReturnType<typeof setInterval> | null;
+    ramped: boolean;
+  } | null = null;
+  // Set on the keyup that ends a hold, so that release does not also run the
+  // tap step and knock the amount back down.
+  private suppressBuildKeyup: KeyboardEvent | null = null;
   private zoomKeysHeldBeforeControl = new Set<string>();
   private shiftHeld = false;
   private keybinds: Record<string, string> = {};
@@ -645,6 +672,8 @@ export class InputHandler {
       this.addKeybindAndEvent(
         i,
         (e: KeyboardEvent) => {
+          // The release that ends a hold keeps the amount the hold reached.
+          if (this.suppressBuildKeyup === e) return;
           const matchedBuild = this.resolveBuildKeybind(e.code, e.shiftKey);
 
           if (matchedBuild !== null) {
@@ -737,6 +766,7 @@ export class InputHandler {
     window.addEventListener(
       "blur",
       () => {
+        this.cancelBuildHold();
         this.activeKeys.clear();
         this.uiState.preventStacking = false;
         this.zoomKeysHeldBeforeControl.clear();
@@ -846,6 +876,8 @@ export class InputHandler {
           this.emojiKeysDown.add(e.code);
           return;
         }
+        if (!e.repeat) this.startBuildHold(e);
+
         // for hotkey usage, mostly an issue on Firefox.
         // we specifically prevent the Left Alt key to avoid browser menu triggers,
         // but allow Right Alt (often AltGr) to preserve international character input.
@@ -987,6 +1019,8 @@ export class InputHandler {
     window.addEventListener(
       "keyup",
       (e) => {
+        // First, before any early return, so a hold always stops on release.
+        this.endBuildHold(e);
         const hold = this.parseKeybind(this.keybinds.preventStacking);
         // macOS can swallow H's keyup while Cmd is held. Reset on Cmd release
         // before the text-input guard as focus may have moved into a menu.
@@ -1857,6 +1891,62 @@ export class InputHandler {
     return null;
   }
 
+  // Arm the hold timer for a build key press. Nothing changes until the key
+  // has been held BUILD_HOLD_DELAY_MS; a quicker release is a normal tap.
+  private startBuildHold(e: KeyboardEvent): void {
+    if (this.buildHold !== null) return;
+    if (this.isTextInputTarget(e.target)) return;
+    if (!this.canUseBuildKeybinds()) return;
+    const unit = this.resolveBuildKeybind(e.code, e.shiftKey);
+    if (unit === null) return;
+    const hold: NonNullable<InputHandler["buildHold"]> = {
+      code: e.code,
+      ramp: null,
+      ramped: false,
+      delay: setTimeout(() => {
+        if (this.buildHold !== hold) return;
+        hold.ramped = true;
+        // Pick the structure first if a different one (or none) is selected;
+        // setGhostStructure on the same one would run the tap step instead.
+        if (this.uiState.ghostStructure !== unit) this.setGhostStructure(unit);
+        this.stepBuildHold();
+        hold.ramp = setInterval(() => this.stepBuildHold(), BUILD_HOLD_STEP_MS);
+      }, BUILD_HOLD_DELAY_MS),
+    };
+    this.buildHold = hold;
+  }
+
+  private stepBuildHold(): void {
+    if (this.uiState.ghostStructure === null) {
+      this.cancelBuildHold();
+      return;
+    }
+    const known = this.uiState.maxAffordableMultiplier;
+    const cap = Math.max(
+      1,
+      Math.min(MAX_UPGRADE_AMOUNT, known ?? MAX_UPGRADE_AMOUNT),
+    );
+    const current = this.uiState.upgradeMultiplier ?? 1;
+    this.uiState.upgradeMultiplier = Math.min(cap, nextHoldAmount(current));
+  }
+
+  // Key released: stop the ramp. If it had started, the tap step for this
+  // release is skipped so the amount stays where the hold left it.
+  private endBuildHold(e: KeyboardEvent): void {
+    const hold = this.buildHold;
+    if (hold === null || hold.code !== e.code) return;
+    this.cancelBuildHold();
+    this.suppressBuildKeyup = hold.ramped ? e : null;
+  }
+
+  private cancelBuildHold(): void {
+    const hold = this.buildHold;
+    if (hold === null) return;
+    clearTimeout(hold.delay);
+    if (hold.ramp !== null) clearInterval(hold.ramp);
+    this.buildHold = null;
+  }
+
   private canUseBuildKeybinds(): boolean {
     const myPlayer = this.gameView.myPlayer?.();
     return !this.gameView.inSpawnPhase() && myPlayer?.isAlive() === true;
@@ -1921,6 +2011,7 @@ export class InputHandler {
     // bus, into the next game, and setting the cursor on a canvas the
     // renderer has already removed.
     this.resetPointerState();
+    this.cancelBuildHold();
     this.activeKeys.clear();
     this.uiState.preventStacking = false;
     this.zoomKeysHeldBeforeControl.clear();

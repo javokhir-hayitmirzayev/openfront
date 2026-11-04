@@ -11,6 +11,7 @@ import { TileRef } from "@openfront/engine-api/game/GameMap";
 import {
   BuildableUnit,
   bulkCost,
+  maxBulkAmount,
   Cell,
   PlayerBuildableUnitType,
   Structures,
@@ -851,6 +852,13 @@ export class BuildPreviewController implements Controller {
     let canAfford = myPlayer.gold() >= cost;
     if (isNuke) {
       canAfford &&= myPlayer.readyMissileCount() >= multiplier;
+    }
+    if (u.canUpgrade !== false || isNuke) {
+      let max = maxBulkAmount(u, myPlayer.gold());
+      if (isNuke) max = Math.min(max, myPlayer.readyMissileCount());
+      this.uiState.maxAffordableMultiplier = max;
+    } else {
+      this.uiState.maxAffordableMultiplier = undefined;
     }
     return { cost: Number(cost), multiplier, canAfford };
   }
