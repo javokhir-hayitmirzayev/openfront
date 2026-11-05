@@ -119,6 +119,8 @@ export class NukeExecution implements Execution {
   private tilesToDestroyCache: ReadonlyTileSet | undefined;
   private pathFinder: ParabolaUniversalPathFinder;
   private goldPaid = 0n;
+  private departTick = 0;
+  private motionPlanId = 1;
 
   constructor(
     private nukeType: NukeType,
@@ -424,15 +426,40 @@ export class NukeExecution implements Execution {
     if (this.nuke === null || this.src === undefined || this.src === null) {
       return;
     }
+    this.departTick = ticks + this.waitTicks + 1;
+    this.sendMotionPlan();
+  }
+
+  private sendMotionPlan(): void {
+    if (this.nuke === null) return;
     const path: TileRef[] = this.nuke.trajectory();
     this.mg.recordMotionPlan({
       kind: "grid",
       unitId: this.nuke.id(),
-      planId: 1,
-      startTick: ticks + this.waitTicks + 1,
+      planId: this.motionPlanId,
+      startTick: this.departTick,
       ticksPerStep: 1,
       path,
     });
+  }
+
+  /**
+   * Local fork (Nuke Swarm): the tick this bomb lands if it leaves on time.
+   * It moves one trajectory point a tick from departTick. Null until built.
+   */
+  public landingTick(): number | null {
+    if (this.nuke === null || !this.nuke.isActive()) return null;
+    return this.departTick + this.nuke.trajectory().length;
+  }
+
+  /** Local fork (Nuke Swarm): hold a bomb still waiting in its silo longer. */
+  public delayLaunch(extraTicks: number): void {
+    if (this.nuke === null || extraTicks <= 0) return;
+    this.waitTicks += extraTicks;
+    this.departTick += extraTicks;
+    this.motionPlanId++;
+    this.nuke.updateNukeState({ waitTicks: this.waitTicks });
+    this.sendMotionPlan();
   }
 
   private getTrajectory(target: TileRef): TileRef[] {
@@ -642,6 +669,8 @@ export class NukeExecution implements Execution {
       waitTicks: this.waitTicks,
       rocketDirectionUp: this.rocketDirectionUp,
       goldPaid: this.goldPaid,
+      departTick: this.departTick,
+      motionPlanId: this.motionPlanId,
     });
   }
 
@@ -660,6 +689,8 @@ export class NukeExecution implements Execution {
     this.waitTicks = s.waitTicks;
     this.rocketDirectionUp = s.rocketDirectionUp;
     this.goldPaid = s.goldPaid ?? 0n;
+    this.departTick = s.departTick ?? 0;
+    this.motionPlanId = s.motionPlanId ?? 1;
   }
 }
 
@@ -677,6 +708,9 @@ const NukeStateSchema = z.object({
   rocketDirectionUp: z.boolean(),
   // Local fork: refunded if the bomb stands down in its silo.
   goldPaid: z.bigint().optional(),
+  // Local fork (Nuke Swarm): planned departure and motion plan id.
+  departTick: zInt().optional(),
+  motionPlanId: zInt().optional(),
 });
 type NukeState = z.infer<typeof NukeStateSchema>;
 

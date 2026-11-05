@@ -74,6 +74,11 @@ export function notableLobbySettings(
       label: translateText("game_settings.instant_build"),
       value: enabled,
     });
+  if (c.nukeSwarm)
+    items.push({
+      label: translateText("game_settings.nuke_swarm"),
+      value: enabled,
+    });
   if (c.boatSwarm)
     items.push({
       label: translateText("game_settings.boat_swarm"),
