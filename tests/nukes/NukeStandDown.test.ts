@@ -14,7 +14,7 @@ import { setup } from "../util/Setup";
 
 const SALVO = 6;
 
-async function salvoGame(): Promise<{
+async function salvoGame(level = SALVO): Promise<{
   game: Game;
   me: Player;
   enemy: Player;
@@ -39,7 +39,7 @@ async function salvoGame(): Promise<{
   game.executeNextTick();
   game.executeNextTick();
   const silo = me.units(UnitType.MissileSilo)[0];
-  game.addExecution(new UpgradeStructureExecution(me, silo.id(), SALVO - 1));
+  game.addExecution(new UpgradeStructureExecution(me, silo.id(), level - 1));
   game.executeNextTick();
   for (let i = 0; i < 2000 && silo.missileTimerQueue().length > 0; i++) {
     game.executeNextTick();
@@ -48,11 +48,45 @@ async function salvoGame(): Promise<{
   return { game, me, enemy, target };
 }
 
-function launchSalvo(game: Game, me: Player, target: number) {
+function launchSalvo(game: Game, me: Player, target: number, amount = SALVO) {
   game.addExecution(
-    new ConstructionExecution(me, UnitType.AtomBomb, target, undefined, SALVO),
+    new ConstructionExecution(me, UnitType.AtomBomb, target, undefined, amount),
   );
 }
+
+describe("big silos", () => {
+  // Level 300: up to 10 bombs leave per tick, so 300 leave within 30 ticks.
+  const LEVEL = 300;
+
+  test("a full salvo leaves within about 3 seconds", async () => {
+    const { game, me, target } = await salvoGame(LEVEL);
+    launchSalvo(game, me, target, LEVEL);
+    for (let i = 0; i < 3; i++) game.executeNextTick();
+    const bombs = me.units(UnitType.AtomBomb);
+    expect(bombs).toHaveLength(LEVEL);
+    const waits = bombs.map((b) => b.nukeState().waitTicks);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(30);
+    // No more than 10 leave on any one tick.
+    const perTick = new Map<number, number>();
+    for (const w of waits) perTick.set(w, (perTick.get(w) ?? 0) + 1);
+    expect(Math.max(...perTick.values())).toBeLessThanOrEqual(10);
+  });
+
+  test("a launch after the last salvo has left does not wait behind it", async () => {
+    const { game, me, target } = await salvoGame(LEVEL);
+    launchSalvo(game, me, target, 100);
+    for (let i = 0; i < 40; i++) game.executeNextTick();
+    // The first 100 have all left; 200 tubes are still loaded.
+    const before = new Set(me.units(UnitType.AtomBomb).map((b) => b.id()));
+    launchSalvo(game, me, target, 1);
+    for (let i = 0; i < 3; i++) game.executeNextTick();
+    const fresh = me
+      .units(UnitType.AtomBomb)
+      .filter((b) => !before.has(b.id()));
+    expect(fresh).toHaveLength(1);
+    expect(fresh[0].nukeState().waitTicks).toBe(0);
+  });
+});
 
 describe("bombs waiting in a silo", () => {
   test("leave one tick apart, as before", async () => {

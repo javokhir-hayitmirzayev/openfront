@@ -38,36 +38,78 @@ import type {
 
 const SPRITE_RADIUS = 16;
 
-// The tick the next missile from `silo` may leave: walking the reload queue
-// (launch ticks, oldest first) with dep = max(t + 1, dep + 1). A salvo of N
-// bombs walked the whole queue once per bomb, N²/2 steps in one tick. When the
-// queue has only been appended to since the last walk (launch() and level-ups
-// append; reloads and level loss bump missileQueueRemovals), the walk carries
-// on from the last result. Same value as the full walk.
-const departureMemo = new WeakMap<
-  Unit,
-  { removals: number; length: number; dep: number }
->();
+// Local fork: how many bombs may leave one silo in the same tick. Upstream
+// sends one a tick, so a 10,000-bomb salvo took ~17 minutes to leave and any
+// later launch from that silo waited, unseen, behind it. A full silo's worth
+// now leaves within SALVO_TICKS; silos up to level SALVO_TICKS are unchanged.
+const SALVO_TICKS = 30;
 
-function lastDeparture(silo: Unit): number {
+function departuresPerTick(silo: Unit): number {
+  return Math.max(1, Math.ceil(silo.level() / SALVO_TICKS));
+}
+
+// The departure schedule of `silo`, replayed from its reload queue (launch
+// ticks, oldest first): each tube's bomb leaves no earlier than the tick after
+// it was launched, at most `perTick` bombs a tick, in queue order. With
+// perTick = 1 this is upstream's dep = max(t + 1, dep + 1). A salvo of N bombs
+// replayed the whole queue once per bomb (N²/2 steps in one tick); while the
+// queue has only been appended to since the last replay (launch() and level-ups
+// append; reloads and level loss bump missileQueueRemovals) the replay carries
+// on from the last result. Same schedule as the full replay.
+interface DepartureState {
+  removals: number;
+  perTick: number;
+  length: number;
+  tick: number; // departure tick of the last bomb in the queue
+  used: number; // bombs leaving on that tick
+}
+const departureMemo = new WeakMap<Unit, DepartureState>();
+
+function departureSchedule(silo: Unit): DepartureState {
   const queue = silo.missileTimerQueue();
   const removals = silo.missileQueueRemovals();
+  const perTick = departuresPerTick(silo);
   const memo = departureMemo.get(silo);
-  let dep = 0;
-  let from = 0;
+  let state: DepartureState;
   if (
     memo !== undefined &&
     memo.removals === removals &&
+    memo.perTick === perTick &&
     memo.length <= queue.length
   ) {
-    dep = memo.dep;
-    from = memo.length;
+    state = { ...memo };
+  } else {
+    state = { removals, perTick, length: 0, tick: 0, used: 0 };
   }
-  for (let i = from; i < queue.length; i++) {
-    dep = Math.max(queue[i] + 1, dep + 1);
+  for (let i = state.length; i < queue.length; i++) {
+    const earliest = queue[i] + 1;
+    if (earliest > state.tick) {
+      state.tick = earliest;
+      state.used = 1;
+    } else if (state.used < perTick) {
+      state.used++;
+    } else {
+      state.tick++;
+      state.used = 1;
+    }
   }
-  departureMemo.set(silo, { removals, length: queue.length, dep });
-  return dep;
+  state.length = queue.length;
+  departureMemo.set(silo, state);
+  return state;
+}
+
+// Extra ticks a bomb launched now from `silo` waits before it leaves (it
+// leaves at now + 1 + wait, see recordMotionPlan).
+function departureWait(silo: Unit, now: number): number {
+  const s = departureSchedule(silo);
+  const earliest = now + 1;
+  let dep: number;
+  if (s.tick >= earliest && s.used < s.perTick) {
+    dep = s.tick;
+  } else {
+    dep = Math.max(earliest, s.tick + 1);
+  }
+  return dep - earliest;
 }
 
 export class NukeExecution implements Execution {
@@ -251,10 +293,7 @@ export class NukeExecution implements Execution {
       // need to check the entire queue because even if nukes have waitticks,
       // the silo queue will be filled with the same tick.
       if (silo !== undefined) {
-        const lastDep = lastDeparture(silo);
-        if (lastDep > this.mg.ticks()) {
-          this.waitTicks += lastDep - this.mg.ticks();
-        }
+        this.waitTicks += departureWait(silo, this.mg.ticks());
       }
       // Local fork: remember the price so a nuke called off in the silo can
       // be refunded (see the waiting branch below).
