@@ -190,6 +190,8 @@ export class GPURenderer {
 
   // Last-uploaded unit/structure maps (selection box + bar pass inputs)
   private lastUnits: Map<number, UnitState> = new Map();
+  // True when unit ticks arrived while lights were off and were not packed.
+  private lightsStale = true;
   private lastStructures: Map<number, UnitState> = new Map();
 
   // Local player relationship data (for SAM radius coloring)
@@ -911,7 +913,15 @@ export class GPURenderer {
     this.unitPass.updateUnits(units, gameTick);
     this.samRadiusPass.setTick(gameTick);
     this.barPass.updateBars(units, this.lastStructures, gameTick);
-    this.pointLightPass.updateLights(units);
+    // Local fork: lights are only drawn while light compositing is on (off by
+    // default), so skip packing every unit into the light buffer otherwise.
+    // renderFrame catches up from lastUnits when it turns on.
+    if (this.isLightCompositingActive()) {
+      this.pointLightPass.updateLights(units);
+      this.lightsStale = false;
+    } else {
+      this.lightsStale = true;
+    }
     this.heatManager.decayHeat();
   }
 
@@ -1296,6 +1306,10 @@ export class GPURenderer {
     const compositingActive = this.isLightCompositingActive();
 
     if (compositingActive) {
+      if (this.lightsStale) {
+        this.pointLightPass.updateLights(this.lastUnits);
+        this.lightsStale = false;
+      }
       this.resizeSceneTargetIfNeeded(cw, ch);
       const sceneTex = toTarget(this.gl, this.sceneTarget, () =>
         this.drawBaseLayer(cam),

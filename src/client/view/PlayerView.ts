@@ -487,6 +487,17 @@ export class PlayerView implements PlayerLike {
       .reduce((a, b) => a + b, 0);
   }
 
+  /** totalUnitLevels for every type in one pass over the owned units. */
+  unitLevelTotals(): Map<UnitType, number> {
+    const totals = new Map<UnitType, number>();
+    for (const unit of this.game.unitsOwnedBy(this.smallID())) {
+      if (unit.isUnderConstruction()) continue;
+      const type = unit.type();
+      totals.set(type, (totals.get(type) ?? 0) + unit.level());
+    }
+    return totals;
+  }
+
   isMe(): boolean {
     return this.smallID() === this.game.myPlayer()?.smallID();
   }

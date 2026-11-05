@@ -453,13 +453,16 @@ export class UnitDisplay extends LitElement implements Controller {
         this.playerBuildables = buildables;
       })
       .catch((error) => console.warn("Failed to refresh unit costs", error));
-    this._cities = player.totalUnitLevels(UnitType.City);
-    this._missileSilo = player.totalUnitLevels(UnitType.MissileSilo);
-    this._port = player.totalUnitLevels(UnitType.Port);
-    this._defensePost = player.totalUnitLevels(UnitType.DefensePost);
-    this._samLauncher = player.totalUnitLevels(UnitType.SAMLauncher);
-    this._factories = player.totalUnitLevels(UnitType.Factory);
-    this._warships = player.totalUnitLevels(UnitType.Warship);
+    // Local fork: one pass over the player's units for all seven totals,
+    // where seven totalUnitLevels() calls each filtered the whole list.
+    const levels = player.unitLevelTotals();
+    this._cities = levels.get(UnitType.City) ?? 0;
+    this._missileSilo = levels.get(UnitType.MissileSilo) ?? 0;
+    this._port = levels.get(UnitType.Port) ?? 0;
+    this._defensePost = levels.get(UnitType.DefensePost) ?? 0;
+    this._samLauncher = levels.get(UnitType.SAMLauncher) ?? 0;
+    this._factories = levels.get(UnitType.Factory) ?? 0;
+    this._warships = levels.get(UnitType.Warship) ?? 0;
     this.requestUpdate();
   }
 

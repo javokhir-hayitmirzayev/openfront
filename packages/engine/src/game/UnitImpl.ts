@@ -518,7 +518,9 @@ export class UnitImpl implements Unit {
     return this._nukeState;
   }
 
-  updateNukeState(update: Partial<NukeState>): void {
+  // `silent` changes the state without sending a unit update (local fork: a
+  // nuke counting down in its silo; the client only reads waitTicks > 0).
+  updateNukeState(update: Partial<NukeState>, silent = false): void {
     if (this._nukeState === undefined) {
       throw new Error("updateNukeState called on non-nuke unit");
     }
@@ -535,7 +537,7 @@ export class UnitImpl implements Unit {
       waitTicks: merged.waitTicks,
       trajectory: this._nukeState.trajectory,
     };
-    this.mg.addUpdate(this.toUpdate());
+    if (!silent) this.mg.addUpdate(this.toUpdate());
   }
 
   isUnderConstruction(): boolean {

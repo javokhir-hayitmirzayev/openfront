@@ -147,6 +147,27 @@ export async function createGameRunnerFromSnapshot(
   );
 }
 
+/**
+ * Local fork: a unit changed several times in one tick (a silo firing a
+ * salvo, a ship moved then hit) sent one full update per change, each with
+ * its whole reload queue. Every update is the unit's full state, so the
+ * client only needs the last one. Keeps each unit's last update, in the order
+ * those last updates were made.
+ */
+export function lastUpdatePerUnit(updates: UnitUpdate[]): UnitUpdate[] {
+  if (updates.length < 2) return updates;
+  const seen = new Set<number>();
+  const out: UnitUpdate[] = [];
+  for (let i = updates.length - 1; i >= 0; i--) {
+    const u = updates[i];
+    if (seen.has(u.id)) continue;
+    seen.add(u.id);
+    out.push(u);
+  }
+  if (out.length === updates.length) return updates;
+  return out.reverse();
+}
+
 export class GameRunner {
   private turns: Turn[] = [];
   private currTurn = 0;
@@ -299,7 +320,7 @@ export class GameRunner {
 
     const unitUpdates = updates[GameUpdateType.Unit] as UnitUpdate[];
     if (unitUpdates && unitUpdates.length > 0) {
-      const packed = packUnitUpdates(unitUpdates);
+      const packed = packUnitUpdates(lastUpdatePerUnit(unitUpdates));
       packedUnitUpdates = packed.packedUnitUpdates;
       if (packed.packedMissileTimers.length > 0) {
         packedMissileTimers = packed.packedMissileTimers;

@@ -143,9 +143,11 @@ export class BarPass {
     // Instance buffer (dynamic)
     this.instanceBuf = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
+    // Local fork: three regions (health, progress, veterancy), filled once per
+    // tick in updateBars; draw() only points the attribute at a region.
     gl.bufferData(
       gl.ARRAY_BUFFER,
-      this.maxBars * BYTES_PER_INSTANCE,
+      3 * this.maxBars * BYTES_PER_INSTANCE,
       gl.DYNAMIC_DRAW,
     );
     gl.enableVertexAttribArray(1);
@@ -191,6 +193,39 @@ export class BarPass {
       const progress = this.computeStructureProgress(unit, gameTick);
       if (progress !== null) this.pushProgress(unit, progress);
     }
+
+    // Upload once per tick; the data does not change between ticks.
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
+    this.uploadRegion(0, this.healthData, this.healthCount);
+    this.uploadRegion(1, this.progressData, this.progressCount);
+    this.uploadRegion(2, this.veterancyData, this.veterancyCount);
+  }
+
+  private regionOffset(region: number): number {
+    return region * this.maxBars * BYTES_PER_INSTANCE;
+  }
+
+  private uploadRegion(region: number, data: Float32Array, count: number) {
+    if (count === 0) return;
+    this.gl.bufferSubData(
+      this.gl.ARRAY_BUFFER,
+      this.regionOffset(region),
+      data.subarray(0, count * FLOATS_PER_INSTANCE),
+    );
+  }
+
+  private drawRegion(region: number, count: number) {
+    const gl = this.gl;
+    gl.vertexAttribPointer(
+      1,
+      3,
+      gl.FLOAT,
+      false,
+      BYTES_PER_INSTANCE,
+      this.regionOffset(region),
+    );
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, count);
   }
 
   /** Render bars. Call once per frame after FX, before names. */
@@ -225,31 +260,20 @@ export class BarPass {
     );
     gl.uniform3f(this.uColorGreen, b.colorGreenR, b.colorGreenG, b.colorGreenB);
     gl.bindVertexArray(this.vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
 
     // Health bars
     if (this.healthCount > 0) {
       gl.uniform2f(this.uBarSize, b.healthBarW, b.healthBarH);
       gl.uniform2f(this.uBarOffset, -b.healthBarW / 2, b.healthBarOffsetY);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
-      gl.bufferSubData(
-        gl.ARRAY_BUFFER,
-        0,
-        this.healthData.subarray(0, this.healthCount * FLOATS_PER_INSTANCE),
-      );
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.healthCount);
+      this.drawRegion(0, this.healthCount);
     }
 
     // Progress bars
     if (this.progressCount > 0) {
       gl.uniform2f(this.uBarSize, b.progressBarW, b.progressBarH);
       gl.uniform2f(this.uBarOffset, -b.progressBarW / 2, b.progressBarOffsetY);
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
-      gl.bufferSubData(
-        gl.ARRAY_BUFFER,
-        0,
-        this.progressData.subarray(0, this.progressCount * FLOATS_PER_INSTANCE),
-      );
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.progressCount);
+      this.drawRegion(1, this.progressCount);
     }
 
     // Veterancy pips (solid gold rank bars, bottom-right of warship sprites)
@@ -263,16 +287,7 @@ export class BarPass {
         b.veterancyPipOffsetX,
         b.veterancyPipOffsetY,
       );
-      gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
-      gl.bufferSubData(
-        gl.ARRAY_BUFFER,
-        0,
-        this.veterancyData.subarray(
-          0,
-          this.veterancyCount * FLOATS_PER_INSTANCE,
-        ),
-      );
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, this.veterancyCount);
+      this.drawRegion(2, this.veterancyCount);
     }
 
     gl.bindVertexArray(null);

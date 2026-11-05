@@ -251,7 +251,7 @@ export interface Unit extends UnitLike {
   transportShipState(): TransportShipState;
   updateTransportShipState(update: Partial<TransportShipState>): void;
   nukeState(): NukeState;
-  updateNukeState(update: Partial<NukeState>): void;
+  updateNukeState(update: Partial<NukeState>, silent?: boolean): void;
 
   health(): number;
   /** Effective max health, including any warship veterancy bonus. */

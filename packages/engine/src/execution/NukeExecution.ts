@@ -276,7 +276,13 @@ export class NukeExecution implements Execution {
     }
 
     if (this.waitTicks > 0) {
-      this.nuke.updateNukeState({ waitTicks: --this.waitTicks });
+      // Local fork: count down without a unit update each tick; the client
+      // only needs to hear when the wait reaches 0 and the nuke launches.
+      --this.waitTicks;
+      this.nuke.updateNukeState(
+        { waitTicks: this.waitTicks },
+        this.waitTicks > 0,
+      );
       return;
     }
 
