@@ -390,13 +390,6 @@ export class Config {
 
     let toAdd = 10 + pow(player.troops(), 0.73) / 4;
 
-    // Local fork: human players have no troop cap. Their growth never slows
-    // near maxTroops or stops at it; maxTroops still feeds the HUD bar, nuke
-    // damage, donations and the nation AI. Bots and nations keep their cap.
-    if (player.type() === PlayerType.Human) {
-      return toAdd;
-    }
-
     const ratio = 1 - player.troops() / max;
     toAdd *= ratio;
 

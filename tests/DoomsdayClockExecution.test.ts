@@ -928,9 +928,7 @@ describe("DoomsdayClockExecution (default drain, with income)", () => {
       },
       [
         playerInfo("big", PlayerType.Human),
-        // Local fork: humans have no troop cap; the drain floor is checked
-        // on a capped nation.
-        playerInfo("small", PlayerType.Nation),
+        playerInfo("small", PlayerType.Human),
       ],
     );
     const big = game.player("big");
@@ -1336,8 +1334,7 @@ describe("DoomsdayClockExecution (territory rot, real simulation)", () => {
       },
       [
         playerInfo("big", PlayerType.Human),
-        // Local fork: humans have no troop cap; rot is checked on a nation.
-        playerInfo("small", PlayerType.Nation),
+        playerInfo("small", PlayerType.Human),
       ],
     );
     const big = game.player("big");
