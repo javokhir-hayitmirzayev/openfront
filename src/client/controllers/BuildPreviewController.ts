@@ -845,8 +845,11 @@ export class BuildPreviewController implements Controller {
   ): { cost: number; multiplier: number; canAfford: boolean } {
     const isNuke =
       u.type === UnitType.AtomBomb || u.type === UnitType.HydrogenBomb;
+    // Nukes and warships take a count on a new build (hold the key to raise
+    // it); structures take one on an upgrade.
+    const counted = isNuke || u.type === UnitType.Warship;
     const multiplier =
-      u.canUpgrade !== false || isNuke
+      u.canUpgrade !== false || counted
         ? (this.uiState.upgradeMultiplier ?? 1)
         : 1;
     const cost = bulkCost(u, multiplier);
@@ -854,7 +857,7 @@ export class BuildPreviewController implements Controller {
     if (isNuke) {
       canAfford &&= myPlayer.readyMissileCount() >= multiplier;
     }
-    if (u.canUpgrade !== false || isNuke) {
+    if (u.canUpgrade !== false || counted) {
       let max = maxBulkAmount(u, myPlayer.gold());
       if (isNuke) max = Math.min(max, myPlayer.readyMissileCount());
       this.uiState.maxAffordableMultiplier = max;
@@ -1154,8 +1157,10 @@ export class BuildPreviewController implements Controller {
         return;
       }
 
-      const isNuke =
-        unitType === UnitType.AtomBomb || unitType === UnitType.HydrogenBomb;
+      const counted =
+        unitType === UnitType.AtomBomb ||
+        unitType === UnitType.HydrogenBomb ||
+        unitType === UnitType.Warship;
       const rocketDirectionUp =
         unitType === UnitType.AtomBomb || unitType === UnitType.HydrogenBomb
           ? this.uiState.rocketDirectionUp
@@ -1165,7 +1170,7 @@ export class BuildPreviewController implements Controller {
           unitType,
           targetTile,
           rocketDirectionUp,
-          isNuke ? this.uiState.upgradeMultiplier || 1 : undefined,
+          counted ? this.uiState.upgradeMultiplier || 1 : undefined,
         ),
       );
       if (!shouldPreserveGhostAfterBuild(unitType)) {

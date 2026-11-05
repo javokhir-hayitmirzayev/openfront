@@ -139,11 +139,17 @@ export class ConstructionExecution implements Execution {
       case UnitType.MIRV:
         this.mg.addExecution(new MirvExecution(player, this.tile));
         break;
-      case UnitType.Warship:
-        this.mg.addExecution(
-          new WarshipExecution({ owner: player, patrolTile: this.tile }),
-        );
+      case UnitType.Warship: {
+        // Local fork: a bulk order builds as many warships as the gold covers
+        // (each one costs more than the last until the price tops out).
+        const count = this.affordableWarships(player, this.amount ?? 1);
+        for (let i = 0; i < count; i++) {
+          this.mg.addExecution(
+            new WarshipExecution({ owner: player, patrolTile: this.tile }),
+          );
+        }
         break;
+      }
       case UnitType.Port:
         this.mg.addExecution(new PortExecution(this.structure!));
         break;
@@ -170,6 +176,30 @@ export class ConstructionExecution implements Execution {
         );
         break;
     }
+  }
+
+  // How many of `wanted` warships the player can pay for now. Step n costs
+  // cost(mg, player, n): the price once the n ships before it exist. Once the
+  // price stops rising it stays flat, so the rest is one division.
+  private affordableWarships(player: Player, wanted: number): number {
+    const info = this.mg.unitInfo(UnitType.Warship);
+    let gold = player.gold();
+    let prev = -1n;
+    let n = 0;
+    while (n < wanted) {
+      const price = info.cost(this.mg, player, n);
+      if (price <= 0n) return wanted;
+      if (price === prev) {
+        const more = gold / price;
+        const room = BigInt(wanted - n);
+        return n + Number(more < room ? more : room);
+      }
+      if (price > gold) return n;
+      gold -= price;
+      prev = price;
+      n++;
+    }
+    return n;
   }
 
   private isStructure(type: UnitType): boolean {

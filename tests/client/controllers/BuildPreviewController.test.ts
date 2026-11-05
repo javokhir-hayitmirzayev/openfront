@@ -1978,6 +1978,26 @@ describe("BuildPreviewController touch preview", () => {
     expect(uiState.ghostStructure).toBe(UnitType.AtomBomb);
   });
 
+  // Local fork: hold-to-raise sets upgradeMultiplier; these unit types send it
+  // as the build count, MIRV does not.
+  test.each([
+    [UnitType.AtomBomb, 12],
+    [UnitType.HydrogenBomb, 12],
+    [UnitType.Warship, 12],
+    [UnitType.MIRV, undefined],
+  ])("a %s build sends amount %s", (type, expected) => {
+    const { controller, builds, uiState } = makeController(type);
+    uiState.upgradeMultiplier = 12;
+    (controller as any).createStructure(101, false, {
+      type,
+      canBuild: 101,
+      canUpgrade: false,
+      cost: 1n,
+    });
+    expect(builds).toHaveLength(1);
+    expect(builds[0].amount).toBe(expected);
+  });
+
   test("keeps separate desktop confirmations queued while validation is pending", async () => {
     const { controller, builds, requests } = makeDeferredBuildablesController(
       UnitType.AtomBomb,
