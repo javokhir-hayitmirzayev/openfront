@@ -157,7 +157,7 @@ export class SpatialQuery {
     return this.bfsNearest(tile, maxDist, isValidTile);
   }
 
-  private reachableComponents(attacker: Player): Set<number> {
+  reachableComponents(attacker: Player): Set<number> {
     const gm = this.game;
     const tileVersion = attacker.tileChangeVersion();
     const waterVersion = gm.map().waterVersion();

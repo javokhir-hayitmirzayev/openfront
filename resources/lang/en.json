@@ -1024,6 +1024,7 @@
     "teams": "Teams"
   },
   "game_settings": {
+    "boat_swarm": "Boat Swarm",
     "bots": "Tribes: ",
     "compact_map": "Compact Map",
     "custom_alliances": "Alliance Duration",

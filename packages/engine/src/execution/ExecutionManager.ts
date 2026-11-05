@@ -1,3 +1,4 @@
+import { PlayerType } from "@openfront/engine-api/game/GameTypes";
 import {
   ClientID,
   GameID,
@@ -13,6 +14,7 @@ import { AllianceRequestExecution } from "./alliance/AllianceRequestExecution";
 import { BreakAllianceExecution } from "./alliance/BreakAllianceExecution";
 import { AttackExecution } from "./AttackExecution";
 import { BoatRetreatExecution } from "./BoatRetreatExecution";
+import { BoatSwarmExecution } from "./BoatSwarmExecution";
 import { ConstructionExecution } from "./ConstructionExecution";
 import { DeleteUnitExecution } from "./DeleteUnitExecution";
 import { DonateGoldExecution } from "./DonateGoldExecution";
@@ -90,6 +92,13 @@ export class Executor {
           true,
         );
       case "boat":
+        // Local fork: Boat Swarm lobby setting, human players only.
+        if (
+          this.mg.config().boatSwarm() &&
+          player.type() === PlayerType.Human
+        ) {
+          return new BoatSwarmExecution(player, intent.dst, intent.troops);
+        }
         return new TransportShipExecution(player, intent.dst, intent.troops);
       case "allianceRequest":
         return new AllianceRequestExecution(player, intent.recipient);
