@@ -9,7 +9,12 @@ import http from "http";
 import { lookup as lookupMime } from "mrmime";
 import path from "path";
 import { fileURLToPath } from "url";
-import { defineConfig, loadEnv, type Plugin } from "vite";
+import {
+  defineConfig,
+  loadEnv,
+  type Plugin,
+  type ViteDevServer,
+} from "vite";
 import { createHtmlPlugin } from "vite-plugin-html";
 import { configDefaults } from "vitest/config";
 import {
@@ -51,6 +56,21 @@ const clientForksTests = [
   "tests/client/UsernameClaimPrefill.test.ts",
   "tests/client/graphics/layers/WinModal.test.ts",
 ];
+
+// Local fork: the LAN build (`npm run build:lan` + `npm run start:lan`) serves
+// the built client with `vite preview`. The dev-only middlewares below only
+// touch `server.middlewares`, which the preview server has too, so run them
+// there as well.
+function alsoInPreview(plugin: Plugin): Plugin {
+  const hook = plugin.configureServer;
+  if (typeof hook !== "function") return plugin;
+  return {
+    ...plugin,
+    configurePreviewServer(server) {
+      return hook.call(this as never, server as unknown as ViteDevServer);
+    },
+  };
+}
 
 // Dev-only: resources/public/ is served at the site root, as the build copies
 // it into static/. Vite's publicDir (resources/) would put it under /public/.
@@ -440,7 +460,7 @@ export default defineConfig(({ mode }) => {
             serveProprietaryDir(proprietaryDir, resourcesDir),
             randomWorkerCreateProxy(devNumWorkers),
             steamLinkAliasRedirect(),
-          ]
+          ].map(alsoInPreview)
         : []),
       ...(isProduction
         ? []
