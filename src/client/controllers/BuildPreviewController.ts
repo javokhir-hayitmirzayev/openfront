@@ -843,7 +843,8 @@ export class BuildPreviewController implements Controller {
     myPlayer: NonNullable<ReturnType<GameView["myPlayer"]>>,
     u: BuildableUnit,
   ): { cost: number; multiplier: number; canAfford: boolean } {
-    const isNuke = u.type === UnitType.AtomBomb;
+    const isNuke =
+      u.type === UnitType.AtomBomb || u.type === UnitType.HydrogenBomb;
     const multiplier =
       u.canUpgrade !== false || isNuke
         ? (this.uiState.upgradeMultiplier ?? 1)
@@ -1153,7 +1154,8 @@ export class BuildPreviewController implements Controller {
         return;
       }
 
-      const isNuke = unitType === UnitType.AtomBomb;
+      const isNuke =
+        unitType === UnitType.AtomBomb || unitType === UnitType.HydrogenBomb;
       const rocketDirectionUp =
         unitType === UnitType.AtomBomb || unitType === UnitType.HydrogenBomb
           ? this.uiState.rocketDirectionUp

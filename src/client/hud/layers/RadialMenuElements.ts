@@ -469,7 +469,8 @@ function createMenuElements(
             return [];
           }
           const isStackableNuke =
-            item.unitType === UnitType.AtomBomb &&
+            (item.unitType === UnitType.AtomBomb ||
+              item.unitType === UnitType.HydrogenBomb) &&
             buildableUnit.canBuild !== false;
           if (
             (params.uiState?.preventStacking && !isStackableNuke) ||

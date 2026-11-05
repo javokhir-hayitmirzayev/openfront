@@ -774,7 +774,9 @@ describe("Attack with nothing to conquer", () => {
     tGame = await setup("plains", { infiniteGold: true, instantBuild: true });
     const attackerInfo = new PlayerInfo(
       "attacker dude",
-      PlayerType.Human,
+      // Local fork: humans have no troop cap, so the cap rules are
+      // checked on a nation.
+      PlayerType.Nation,
       null,
       "attacker_id",
     );
