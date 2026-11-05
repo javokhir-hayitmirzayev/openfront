@@ -34,16 +34,13 @@ export class UpgradeStructureExecution implements Execution {
       return;
     }
 
-    for (let i = 0; i < this.amount; i++) {
-      if (!this.player.canUpgradeUnit(this.structure)) {
-        if (i === 0) {
-          console.warn(
-            `[UpgradeStructureExecution] unit type ${this.structure.type()} cannot be upgraded`,
-          );
-        }
-        break;
-      }
-      this.player.upgradeUnit(this.structure);
+    // Local fork: the whole order is one level jump and one gold charge, not
+    // one step per level.
+    const bought = this.player.upgradeUnitLevels(this.structure, this.amount);
+    if (bought === 0) {
+      console.warn(
+        `[UpgradeStructureExecution] unit type ${this.structure.type()} cannot be upgraded`,
+      );
     }
     return;
   }

@@ -23,6 +23,32 @@ import { createProgram } from "../utils/GlUtils";
 import barFragSrc from "../shaders/bar/bar.frag.glsl?raw";
 import barVertSrc from "../shaders/bar/bar.vert.glsl?raw";
 
+// Sum of a reload queue, cached per array. Length and end values are checked
+// too, in case some path hands over an array that is later changed in place.
+const timerSums = new WeakMap<
+  readonly number[],
+  { len: number; first: number; last: number; sum: number }
+>();
+
+function timerSum(queue: readonly number[]): number {
+  const len = queue.length;
+  const first = queue[0];
+  const last = queue[len - 1];
+  const hit = timerSums.get(queue);
+  if (
+    hit !== undefined &&
+    hit.len === len &&
+    hit.first === first &&
+    hit.last === last
+  ) {
+    return hit.sum;
+  }
+  let sum = 0;
+  for (const t of queue) sum += t;
+  timerSums.set(queue, { len, first, last, sum });
+  return sum;
+}
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -339,11 +365,11 @@ export class BarPass {
         ? this.config.SAMCooldown()
         : this.config.SiloCooldown();
 
-    let readiness = ready / maxMissiles;
-    for (const timer of unit.missileTimerQueue) {
-      const progress = gameTick - timer;
-      readiness += progress / cooldown / maxMissiles;
-    }
+    // Σ (gameTick - timer) = reloading·gameTick - Σ timer. The sum is cached
+    // per queue array (each unit update brings a new one), so a level-1,000,000
+    // SAM is not walked every tick.
+    const progress = reloading * gameTick - timerSum(unit.missileTimerQueue);
+    const readiness = ready / maxMissiles + progress / cooldown / maxMissiles;
     return Math.max(0, Math.min(1, readiness));
   }
 }

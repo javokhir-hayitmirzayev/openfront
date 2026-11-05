@@ -31,18 +31,21 @@ export class MissileSiloExecution implements Execution {
       return;
     }
 
-    // frontTime is the time the earliest missile fired.
-    const frontTime = this.silo.missileTimerQueue()[0];
-    if (frontTime === undefined) {
-      return;
+    // Local fork: reload every tube whose cooldown is over in one step, like
+    // the SAM does. One tube a tick meant a level-1,000,000 silo sent its whole
+    // reload queue (4 MB) to every screen every tick for a million ticks.
+    // The queue holds launch ticks in order, so the expired ones are a prefix.
+    const queue = this.silo.missileTimerQueue();
+    const cooldownTicks = this.mg.config().SiloCooldown();
+    const now = this.mg.ticks();
+    let expired = 0;
+    while (
+      expired < queue.length &&
+      cooldownTicks - (now - queue[expired]) <= 0
+    ) {
+      expired++;
     }
-
-    const cooldown =
-      this.mg.config().SiloCooldown() - (this.mg.ticks() - frontTime);
-
-    if (cooldown <= 0) {
-      this.silo.reloadMissile();
-    }
+    this.silo.reloadMissiles(expired);
   }
 
   isActive(): boolean {

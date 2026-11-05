@@ -750,23 +750,28 @@ export class UnitImpl implements Unit {
     return this._hasTrainStation;
   }
 
-  increaseLevel(): void {
+  // Local fork: `levels` raises the level several steps at once and sends one
+  // update, where calling this once per level sent one update per level (each
+  // carrying the whole reload queue, so a big SAM order cost levels² work).
+  increaseLevel(levels: number = 1): void {
+    if (levels <= 0) return;
     if (this._type === UnitType.SAMLauncher) {
       const currentTick = this.mg.ticks();
       const currentRange = this.mg.config().dynamicSamRange(this, currentTick);
       this._samLauncherState = {
         upgradeStartTick: currentTick,
         startRange: currentRange,
-        targetLevel: this._level + 1,
+        targetLevel: this._level + levels,
         duration: this.mg.config().samUpgradeDuration(),
       };
     }
-    this._level++;
+    this._level += levels;
     // unitCount()/unitsOwned() are level-weighted and memoised on these versions
     this.mg.bumpUnitsVersion();
     this._owner._myUnitsVersion++;
     if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
-      this._missileTimerQueue.push(this.mg.ticks());
+      const now = this.mg.ticks();
+      for (let i = 0; i < levels; i++) this._missileTimerQueue.push(now);
     }
     this.mg.addUpdate(this.toUpdate());
   }

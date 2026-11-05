@@ -1508,6 +1508,44 @@ export class PlayerImpl implements Player {
     this.recordUnitConstructed(unit.type());
   }
 
+  upgradeUnitLevels(unit: Unit, wanted: number): number {
+    if (wanted <= 0 || !this.canUpgradeUnit(unit)) return 0;
+    // Each level bought raises both unitsOwned and unitsConstructed by one, so
+    // level n costs cost(mg, this, n). Prices only rise and then stay flat;
+    // once flat, the rest is one division.
+    const type = unit.type();
+    const info = this.mg.unitInfo(type);
+    let gold = this._gold;
+    let spent = 0n;
+    let prev = -1n;
+    let n = 0;
+    while (n < wanted) {
+      const price = info.cost(this.mg, this, n);
+      if (price === prev && price > 0n) {
+        const more = gold / price;
+        const room = BigInt(wanted - n);
+        const take = more < room ? more : room;
+        spent += take * price;
+        n += Number(take);
+        break;
+      }
+      if (price <= 0n) {
+        n = wanted;
+        break;
+      }
+      if (price > gold) break;
+      gold -= price;
+      spent += price;
+      prev = price;
+      n++;
+    }
+    if (n === 0) return 0;
+    this.removeGold(spent);
+    unit.increaseLevel(n);
+    this.numUnitsConstructed[type] = (this.numUnitsConstructed[type] ?? 0) + n;
+    return n;
+  }
+
   public buildableUnits(
     tile: TileRef | null,
     units: readonly PlayerBuildableUnitType[] = PlayerBuildable.types,

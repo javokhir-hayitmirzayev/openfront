@@ -290,7 +290,7 @@ export interface Unit extends UnitLike {
 
   // Upgradable Structures
   level(): number;
-  increaseLevel(): void;
+  increaseLevel(levels?: number): void;
   decreaseLevel(destroyer?: Player): void;
 }
 
@@ -417,6 +417,10 @@ export interface Player extends PlayerLike {
   findUnitToUpgrade(type: UnitType, targetTile: TileRef): Unit | false;
   canUpgradeUnit(unit: Unit): boolean;
   upgradeUnit(unit: Unit): void;
+  // Raises `unit` by up to `wanted` levels, as many as the gold covers, and
+  // returns how many it bought. Same price and checks as calling
+  // canUpgradeUnit/upgradeUnit once per level.
+  upgradeUnitLevels(unit: Unit, wanted: number): number;
   captureUnit(unit: Unit): void;
 
   // Relations & Diplomacy
