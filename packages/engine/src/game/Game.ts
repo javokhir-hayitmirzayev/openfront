@@ -278,6 +278,7 @@ export interface Unit extends UnitLike {
   reloadMissiles(count: number): void;
   isInCooldown(): boolean;
   missileTimerQueue(): number[];
+  missileQueueRemovals(): number;
   samLauncherState(): SamLauncherState | undefined;
 
   // Trade Ships

@@ -35,6 +35,17 @@ import { AllUnitParams, EngineUnitInfo, Player, Unit } from "./Game";
 import { GameImpl } from "./GameImpl";
 import { PlayerImpl } from "./PlayerImpl";
 
+// Local fork: per-unit count of removals from the missile reload queue (see
+// missileQueueRemovals). Kept outside the unit so it is not game state.
+const missileQueueRemovalCounts = new WeakMap<UnitImpl, number>();
+
+function bumpMissileQueueRemovals(unit: UnitImpl): void {
+  missileQueueRemovalCounts.set(
+    unit,
+    (missileQueueRemovalCounts.get(unit) ?? 0) + 1,
+  );
+}
+
 export class UnitImpl implements Unit {
   private _active = true;
   private _targetTile: TileRef | undefined;
@@ -580,12 +591,20 @@ export class UnitImpl implements Unit {
     return this._missileTimerQueue;
   }
 
+  // Local fork: bumped whenever entries leave the reload queue, so a cache
+  // that only follows appends (NukeExecution's departure memo) knows to reset.
+  // Not game state; not stored in snapshots.
+  missileQueueRemovals(): number {
+    return missileQueueRemovalCounts.get(this) ?? 0;
+  }
+
   samLauncherState(): SamLauncherState | undefined {
     return this._samLauncherState;
   }
 
   reloadMissile(): void {
     this._missileTimerQueue.shift();
+    bumpMissileQueueRemovals(this);
     this.mg.addUpdate(this.toUpdate());
   }
 
@@ -595,6 +614,7 @@ export class UnitImpl implements Unit {
   reloadMissiles(count: number): void {
     if (count <= 0) return;
     this._missileTimerQueue.splice(0, count);
+    bumpMissileQueueRemovals(this);
     this.mg.addUpdate(this.toUpdate());
   }
 
@@ -782,6 +802,7 @@ export class UnitImpl implements Unit {
     this._level--;
     if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
       this._missileTimerQueue.pop();
+      bumpMissileQueueRemovals(this);
     }
     if (this._type === UnitType.SAMLauncher) {
       this._samLauncherState = undefined;
@@ -913,6 +934,7 @@ export class UnitImpl implements Unit {
     this._lastOwner = r.playerOrNull(s.lastOwner) as PlayerImpl | null;
     this._troops = s.troops;
     this._missileTimerQueue = [...s.missileTimerQueue];
+    bumpMissileQueueRemovals(this);
     this._hasTrainStation = s.hasTrainStation;
     this._level = s.level;
     this._targetable = s.targetable;

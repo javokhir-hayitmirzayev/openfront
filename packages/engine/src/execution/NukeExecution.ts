@@ -38,12 +38,45 @@ import type {
 
 const SPRITE_RADIUS = 16;
 
+// The tick the next missile from `silo` may leave: walking the reload queue
+// (launch ticks, oldest first) with dep = max(t + 1, dep + 1). A salvo of N
+// bombs walked the whole queue once per bomb, N²/2 steps in one tick. When the
+// queue has only been appended to since the last walk (launch() and level-ups
+// append; reloads and level loss bump missileQueueRemovals), the walk carries
+// on from the last result. Same value as the full walk.
+const departureMemo = new WeakMap<
+  Unit,
+  { removals: number; length: number; dep: number }
+>();
+
+function lastDeparture(silo: Unit): number {
+  const queue = silo.missileTimerQueue();
+  const removals = silo.missileQueueRemovals();
+  const memo = departureMemo.get(silo);
+  let dep = 0;
+  let from = 0;
+  if (
+    memo !== undefined &&
+    memo.removals === removals &&
+    memo.length <= queue.length
+  ) {
+    dep = memo.dep;
+    from = memo.length;
+  }
+  for (let i = from; i < queue.length; i++) {
+    dep = Math.max(queue[i] + 1, dep + 1);
+  }
+  departureMemo.set(silo, { removals, length: queue.length, dep });
+  return dep;
+}
+
 export class NukeExecution implements Execution {
   private active = true;
   private mg: Game;
   private nuke: Unit | null = null;
   private tilesToDestroyCache: ReadonlyTileSet | undefined;
   private pathFinder: ParabolaUniversalPathFinder;
+  private goldPaid = 0n;
 
   constructor(
     private nukeType: NukeType,
@@ -218,14 +251,16 @@ export class NukeExecution implements Execution {
       // need to check the entire queue because even if nukes have waitticks,
       // the silo queue will be filled with the same tick.
       if (silo !== undefined) {
-        let lastDep = 0;
-        for (const launchTick of silo.missileTimerQueue()) {
-          lastDep = Math.max(launchTick + 1, lastDep + 1);
-        }
+        const lastDep = lastDeparture(silo);
         if (lastDep > this.mg.ticks()) {
           this.waitTicks += lastDep - this.mg.ticks();
         }
       }
+      // Local fork: remember the price so a nuke called off in the silo can
+      // be refunded (see the waiting branch below).
+      this.goldPaid = this.mg
+        .unitInfo(this.nukeType)
+        .cost(this.mg, this.player);
       this.nuke = this.player.buildUnit(this.nukeType, this.src, {
         targetTile: this.dst,
         trajectory: this.getTrajectory(this.dst),
@@ -276,6 +311,15 @@ export class NukeExecution implements Execution {
     }
 
     if (this.waitTicks > 0) {
+      // Local fork: a bomb still waiting in its silo stands down once the
+      // target tile belongs to its owner (or a teammate or ally): the gold
+      // comes back and the bomb is removed. Bombs already in flight go on.
+      if (this.targetTakenByFriend()) {
+        this.nuke.delete(false);
+        this.player.addGold(this.goldPaid);
+        this.active = false;
+        return;
+      }
       // Local fork: count down without a unit update each tick; the client
       // only needs to hear when the wait reaches 0 and the nuke launches.
       --this.waitTicks;
@@ -318,6 +362,17 @@ export class NukeExecution implements Execution {
 
   public getNuke(): Unit | null {
     return this.nuke;
+  }
+
+  private targetTakenByFriend(): boolean {
+    if (
+      this.nukeType !== UnitType.AtomBomb &&
+      this.nukeType !== UnitType.HydrogenBomb
+    ) {
+      return false;
+    }
+    const owner = this.mg.owner(this.dst);
+    return owner.isPlayer() && this.player.isFriendly(owner);
   }
 
   /**
@@ -547,6 +602,7 @@ export class NukeExecution implements Execution {
       speed: this.speed,
       waitTicks: this.waitTicks,
       rocketDirectionUp: this.rocketDirectionUp,
+      goldPaid: this.goldPaid,
     });
   }
 
@@ -564,6 +620,7 @@ export class NukeExecution implements Execution {
     this.speed = s.speed;
     this.waitTicks = s.waitTicks;
     this.rocketDirectionUp = s.rocketDirectionUp;
+    this.goldPaid = s.goldPaid ?? 0n;
   }
 }
 
@@ -579,6 +636,8 @@ const NukeStateSchema = z.object({
   speed: zNum(),
   waitTicks: zInt(),
   rocketDirectionUp: z.boolean(),
+  // Local fork: refunded if the bomb stands down in its silo.
+  goldPaid: z.bigint().optional(),
 });
 type NukeState = z.infer<typeof NukeStateSchema>;
 
