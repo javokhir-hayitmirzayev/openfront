@@ -49,9 +49,11 @@ async function salvoGame(level = SALVO): Promise<{
 }
 
 function launchSalvo(game: Game, me: Player, target: number, amount = SALVO) {
-  game.addExecution(
-    new ConstructionExecution(me, UnitType.AtomBomb, target, undefined, amount),
-  );
+  for (let i = 0; i < amount; i++) {
+    game.addExecution(
+      new ConstructionExecution(me, UnitType.AtomBomb, target, undefined, 1),
+    );
+  }
 }
 
 describe("big silos", () => {

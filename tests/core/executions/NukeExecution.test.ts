@@ -415,15 +415,17 @@ describe("NukeExecution", () => {
     silo.reloadMissile();
     silo.reloadMissile();
 
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(150, 150),
-        undefined,
-        3,
-      ),
-    );
+    for (let i = 0; i < 3; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(150, 150),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Construction completes and all three NukeExecutions build their nukes.
     executeTicks(game, 3);
@@ -452,15 +454,17 @@ describe("NukeExecution", () => {
       silo.reloadMissile();
     }
 
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(150, 150),
-        undefined,
-        4,
-      ),
-    );
+    for (let i = 0; i < 4; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(150, 150),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Construction completes and each silo claims two of the four nukes.
     executeTicks(game, 3);
@@ -494,15 +498,17 @@ describe("NukeExecution", () => {
     // silo is built through ConstructionExecution).
     game.addExecution(new MissileSiloExecution(silo));
 
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(150, 150),
-        undefined,
-        3,
-      ),
-    );
+    for (let i = 0; i < 3; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(150, 150),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Track every distinct bomb ever launched (bombs disappear on detonation).
     const seen = new Set<number>();
@@ -531,27 +537,31 @@ describe("NukeExecution", () => {
     }
 
     // Click 1: launch 3 nukes at current tick
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(150, 150),
-        undefined,
-        3,
-      ),
-    );
+    for (let i = 0; i < 3; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(150, 150),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Advance 1 tick, then Click 2: launch 3 more nukes at next tick
     executeTicks(game, 1);
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(150, 150),
-        undefined,
-        3,
-      ),
-    );
+    for (let i = 0; i < 3; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(150, 150),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Give all 6 nukes time to depart the silo
     executeTicks(game, 7);

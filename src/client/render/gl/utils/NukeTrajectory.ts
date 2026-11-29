@@ -46,6 +46,8 @@ export function computeNukeControlPoints(
   dstY: number,
   mapH: number,
   directionUp: boolean,
+  laneOffset = 0,
+  mapW?: number,
 ): {
   p0x: number;
   p0y: number;
@@ -62,13 +64,25 @@ export function computeNukeControlPoints(
   const maxHeight = Math.max(dist / 3, PARABOLA_MIN_HEIGHT);
   const hm = directionUp ? -1 : 1;
 
+  let nx = 0;
+  let ny = 0;
+  if (dist > 0 && laneOffset !== 0) {
+    nx = (-dy / dist) * laneOffset;
+    ny = (dx / dist) * laneOffset;
+  }
+
+  const p1x = srcX + dx / 4 + nx;
+  const p1y = srcY + dy / 4 + hm * maxHeight + ny;
+  const p2x = srcX + (dx * 3) / 4 + nx;
+  const p2y = srcY + (dy * 3) / 4 + hm * maxHeight + ny;
+
   return {
     p0x: srcX,
     p0y: srcY,
-    p1x: srcX + dx / 4,
-    p1y: clamp(srcY + dy / 4 + hm * maxHeight, 0, mapH - 1),
-    p2x: srcX + (dx * 3) / 4,
-    p2y: clamp(srcY + (dy * 3) / 4 + hm * maxHeight, 0, mapH - 1),
+    p1x: mapW !== undefined ? clamp(p1x, 0, mapW - 1) : p1x,
+    p1y: clamp(p1y, 0, mapH - 1),
+    p2x: mapW !== undefined ? clamp(p2x, 0, mapW - 1) : p2x,
+    p2y: clamp(p2y, 0, mapH - 1),
     p3x: dstX,
     p3y: dstY,
   };
@@ -366,6 +380,8 @@ export function buildNukeTrajectory(
   mapH: number,
   directionUp: boolean,
   sams: readonly SAMInfo[],
+  laneOffset = 0,
+  mapW?: number,
 ): NukeTrajectoryData {
   const cpRender = computeNukeControlPoints(
     srcX,
@@ -374,6 +390,8 @@ export function buildNukeTrajectory(
     dstY,
     mapH,
     directionUp,
+    laneOffset,
+    mapW,
   );
 
   const targetX = Math.round(dstX);

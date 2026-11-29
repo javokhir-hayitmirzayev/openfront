@@ -21,8 +21,14 @@ import {
 import { z } from "zod";
 import { Execution, Game, isUnit, Player, Unit } from "../game/Game";
 import { UniversalPathFinding } from "../pathfinding/PathFinder";
-import { ParabolaUniversalPathFinder } from "../pathfinding/PathFinder.Parabola";
+import {
+  calculateSalvoLaneOffset,
+  getParabolaControlPoints,
+  matchParabolaSpeed,
+  ParabolaUniversalPathFinder,
+} from "../pathfinding/PathFinder.Parabola";
 import { PathStatus } from "../pathfinding/types";
+import { DistanceBasedBezierCurve } from "../utilities/Line";
 import { UnitTypeSchema } from "../snapshot/CommonSchemas";
 import { execSnapshotType } from "../snapshot/ExecutionSnapshot";
 import {
@@ -100,7 +106,7 @@ function departureSchedule(silo: Unit): DepartureState {
 
 // Extra ticks a bomb launched now from `silo` waits before it leaves (it
 // leaves at now + 1 + wait, see recordMotionPlan).
-function departureWait(silo: Unit, now: number): number {
+export function departureWait(silo: Unit, now: number): number {
   const s = departureSchedule(silo);
   const earliest = now + 1;
   let dep: number;
@@ -110,6 +116,23 @@ function departureWait(silo: Unit, now: number): number {
     dep = Math.max(earliest, s.tick + 1);
   }
   return dep - earliest;
+}
+
+/**
+ * Record a salvo departure so subsequent launches from `silo` queue behind
+ * the salvo's departure tick rather than interleaving with it.
+ */
+export function recordSalvoDeparture(silo: Unit, departureTick: number): void {
+  const queue = silo.missileTimerQueue();
+  const removals = silo.missileQueueRemovals();
+  const perTick = departuresPerTick(silo);
+  departureMemo.set(silo, {
+    removals,
+    perTick,
+    length: queue.length,
+    tick: departureTick,
+    used: perTick,
+  });
 }
 
 export class NukeExecution implements Execution {
@@ -128,6 +151,10 @@ export class NukeExecution implements Execution {
     private speed: number = -1,
     private waitTicks = 0,
     private rocketDirectionUp: boolean = true,
+    private laneIndex = 0,
+    private laneCount = 1,
+    private fromSalvoOrder = false,
+    private laneOffset = 0,
   ) {}
 
   init(mg: Game, ticks: number): void {
@@ -138,6 +165,7 @@ export class NukeExecution implements Execution {
     this.pathFinder = UniversalPathFinding.Parabola(mg, {
       increment: this.speed,
       directionUp: this.rocketDirectionUp,
+      laneOffset: this.laneOffset,
     });
   }
 
@@ -291,9 +319,75 @@ export class NukeExecution implements Execution {
       // Stacked purchases launch several nukes across ticks; delay each missile
       // so launches from the same silo trail each other instead of overlapping,
       // need to check the entire queue because even if nukes have waitticks,
-      // the silo queue will be filled with the same tick.
-      if (silo !== undefined) {
+      // the silo queue will be filled with the same tick. Multi-bomb orders
+      // (fromSalvoOrder) already have their departure tick coordinated.
+      if (silo !== undefined && !this.fromSalvoOrder) {
         this.waitTicks += departureWait(silo, this.mg.ticks());
+      }
+      if (this.laneCount > 1 && this.src !== null && this.src !== undefined) {
+        const dx = this.mg.x(this.dst) - this.mg.x(this.src);
+        const dy = this.mg.y(this.dst) - this.mg.y(this.src);
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        this.laneOffset = calculateSalvoLaneOffset(
+          this.laneIndex,
+          this.laneCount,
+          dist,
+        );
+        if (this.laneOffset !== 0) {
+          const baseSpeed = this.mg.config().nukeSpeed(this.nukeType);
+          const [cP0, cP1, cP2, cP3] = getParabolaControlPoints(
+            this.mg,
+            this.src,
+            this.dst,
+            { increment: baseSpeed, directionUp: this.rocketDirectionUp },
+          );
+          const centerCurve = new DistanceBasedBezierCurve(
+            cP0,
+            cP1,
+            cP2,
+            cP3,
+            baseSpeed,
+          );
+          const targetPointCount = centerCurve.getAllPoints().length;
+          const centerLen = DistanceBasedBezierCurve.getLength(
+            cP0,
+            cP1,
+            cP2,
+            cP3,
+          );
+          const [lP0, lP1, lP2, lP3] = getParabolaControlPoints(
+            this.mg,
+            this.src,
+            this.dst,
+            {
+              increment: baseSpeed,
+              directionUp: this.rocketDirectionUp,
+              laneOffset: this.laneOffset,
+            },
+          );
+          const laneLen = DistanceBasedBezierCurve.getLength(
+            lP0,
+            lP1,
+            lP2,
+            lP3,
+          );
+          const initialSpeed =
+            centerLen > 0 ? baseSpeed * (laneLen / centerLen) : baseSpeed;
+          this.speed = matchParabolaSpeed(
+            lP0,
+            lP1,
+            lP2,
+            lP3,
+            baseSpeed,
+            targetPointCount,
+            initialSpeed,
+          );
+        }
+        this.pathFinder = UniversalPathFinding.Parabola(this.mg, {
+          increment: this.speed,
+          directionUp: this.rocketDirectionUp,
+          laneOffset: this.laneOffset,
+        });
       }
       // Local fork: remember the price so a nuke called off in the silo can
       // be refunded (see the waiting branch below).
@@ -339,6 +433,9 @@ export class NukeExecution implements Execution {
       // after sending a nuke set the missilesilo on cooldown
       if (silo) {
         silo.launch();
+        if (this.fromSalvoOrder && this.laneIndex === this.laneCount - 1) {
+          recordSalvoDeparture(silo, this.mg.ticks() + 1 + this.waitTicks);
+        }
       }
       return;
     }
@@ -652,6 +749,10 @@ export class NukeExecution implements Execution {
       waitTicks: this.waitTicks,
       rocketDirectionUp: this.rocketDirectionUp,
       goldPaid: this.goldPaid,
+      laneIndex: this.laneIndex,
+      laneCount: this.laneCount,
+      fromSalvoOrder: this.fromSalvoOrder,
+      laneOffset: this.laneOffset,
     });
   }
 
@@ -670,6 +771,10 @@ export class NukeExecution implements Execution {
     this.waitTicks = s.waitTicks;
     this.rocketDirectionUp = s.rocketDirectionUp;
     this.goldPaid = s.goldPaid ?? 0n;
+    this.laneIndex = s.laneIndex ?? 0;
+    this.laneCount = s.laneCount ?? 1;
+    this.fromSalvoOrder = s.fromSalvoOrder ?? false;
+    this.laneOffset = s.laneOffset ?? 0;
   }
 }
 
@@ -687,6 +792,10 @@ const NukeStateSchema = z.object({
   rocketDirectionUp: z.boolean(),
   // Local fork: refunded if the bomb stands down in its silo.
   goldPaid: z.bigint().optional(),
+  laneIndex: zInt().optional(),
+  laneCount: zInt().optional(),
+  fromSalvoOrder: z.boolean().optional(),
+  laneOffset: zNum().optional(),
 });
 type NukeState = z.infer<typeof NukeStateSchema>;
 
