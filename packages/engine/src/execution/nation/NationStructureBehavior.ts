@@ -3,7 +3,7 @@ import {
   Difficulty,
   GameMode,
   Gold,
-  MAX_UPGRADE_AMOUNT,
+  NATION_MAX_UPGRADE_STEP,
   PlayerType,
   Relation,
   Structures,
@@ -175,8 +175,8 @@ const UPGRADE_DENSITY_THRESHOLD = 1 / 1500;
 const MAX_UPGRADES_AT_ONCE: Record<Difficulty, number> = {
   [Difficulty.Easy]: 3,
   [Difficulty.Medium]: 10,
-  [Difficulty.Hard]: MAX_UPGRADE_AMOUNT,
-  [Difficulty.Impossible]: MAX_UPGRADE_AMOUNT,
+  [Difficulty.Hard]: NATION_MAX_UPGRADE_STEP,
+  [Difficulty.Impossible]: NATION_MAX_UPGRADE_STEP,
 };
 
 /** Structures counted for that density; cheap defense posts would push nations into upgrading early */

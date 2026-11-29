@@ -1,7 +1,7 @@
 import {
   Difficulty,
   GameMode,
-  MAX_UPGRADE_AMOUNT,
+  NATION_MAX_UPGRADE_STEP,
   PlayerInfo,
   PlayerType,
   UnitType,
@@ -456,8 +456,8 @@ describe("Nation structure upgrades", () => {
   it.each([
     [Difficulty.Easy, 3],
     [Difficulty.Medium, 10],
-    [Difficulty.Hard, MAX_UPGRADE_AMOUNT],
-    [Difficulty.Impossible, MAX_UPGRADE_AMOUNT],
+    [Difficulty.Hard, NATION_MAX_UPGRADE_STEP],
+    [Difficulty.Impossible, NATION_MAX_UPGRADE_STEP],
   ])("%s buys at most %i city levels at once", (difficulty, levels) => {
     expect(withCities(difficulty).cityLevels).toBe(2 + levels);
   });

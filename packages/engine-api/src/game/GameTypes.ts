@@ -187,6 +187,9 @@ export interface PublicGameModifiers {
 // schemas' max). Local fork: raised from 50 to 1,000,000.
 export const MAX_UPGRADE_AMOUNT = 1_000_000;
 
+// Upstream per-step upgrade cap for nations (Hard/Impossible).
+export const NATION_MAX_UPGRADE_STEP = 50;
+
 // How many levels BuildableUnit.upgradeCosts prices one by one. Past this,
 // every level costs BuildableUnit.upgradeCostTail. Every unit price formula
 // in EngineConfig reaches its flat cap within a handful of levels, so this is
