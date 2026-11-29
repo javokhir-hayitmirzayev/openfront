@@ -501,9 +501,6 @@ export class EngineConfig extends Config {
     if (this.isUnitDisabled(UnitType.TransportShip)) {
       return 0;
     }
-    if (this.boatSwarm()) {
-      return 30;
-    }
     return 3;
   }
   numBots(): number {

@@ -22,7 +22,6 @@ const COPIED_KEYS = [
   "infiniteTroops",
   "donateTroops",
   "instantBuild",
-  "boatSwarm",
   "randomSpawn",
   "gameMode",
   "disabledUnits",

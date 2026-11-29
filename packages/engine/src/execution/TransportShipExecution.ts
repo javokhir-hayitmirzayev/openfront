@@ -53,21 +53,13 @@ export class TransportShipExecution implements Execution {
   private motionPlanDst: TileRef | null = null;
 
   private originalOwner: Player;
-  private exactLandingTile?: TileRef;
-  private launchDelay: number;
-  private launchDelayRemaining: number;
 
   constructor(
     private attacker: Player,
     private ref: TileRef,
     private troops: number,
-    exactLandingTile?: TileRef,
-    launchDelay: number = 0,
   ) {
     this.originalOwner = this.attacker;
-    this.exactLandingTile = exactLandingTile;
-    this.launchDelay = launchDelay;
-    this.launchDelayRemaining = launchDelay;
   }
 
   activeDuringSpawnPhase(): boolean {
@@ -127,9 +119,7 @@ export class TransportShipExecution implements Execution {
       .boatAttackAmount(this.attacker, this.target);
     this.troops = Math.min(this.troops, this.attacker.troops());
 
-    this.dst =
-      this.exactLandingTile ??
-      targetTransportTile(this.mg, this.attacker, this.ref);
+    this.dst = targetTransportTile(this.mg, this.attacker, this.ref);
 
     if (this.dst === null) {
       console.warn(
@@ -165,7 +155,7 @@ export class TransportShipExecution implements Execution {
       kind: "grid",
       unitId: this.boat.id(),
       planId: this.motionPlanId,
-      startTick: ticks + this.ticksPerMove + this.launchDelayRemaining,
+      startTick: ticks + this.ticksPerMove,
       ticksPerStep: this.ticksPerMove,
       path: fullPath,
     };
@@ -253,9 +243,6 @@ export class TransportShipExecution implements Execution {
           this.boat.setTargetTile(this.dst);
         }
       }
-    } else if (this.launchDelayRemaining > 0) {
-      this.launchDelayRemaining--;
-      return;
     }
 
     const result = this.pathFinder.next(this.boat.tile(), this.dst);
@@ -382,9 +369,6 @@ export class TransportShipExecution implements Execution {
       attacker: w.player(this.attacker),
       ref: this.ref,
       troops: this.troops,
-      exactLandingTile: this.exactLandingTile,
-      launchDelay: this.launchDelay,
-      launchDelayRemaining: this.launchDelayRemaining,
     });
   }
 
@@ -407,10 +391,6 @@ export class TransportShipExecution implements Execution {
     this.attacker = r.player(s.attacker);
     this.ref = s.ref;
     this.troops = s.troops;
-    if (s.exactLandingTile !== undefined)
-      this.exactLandingTile = s.exactLandingTile;
-    if (s.launchDelay !== undefined) this.launchDelay = s.launchDelay;
-    this.launchDelayRemaining = s.launchDelayRemaining ?? 0;
   }
 }
 
@@ -433,9 +413,6 @@ const TransportShipExecutionStateSchema = z.object({
   // Unvalidated until init() checks it.
   ref: zInt(),
   troops: zNum(),
-  exactLandingTile: zTile().optional(),
-  launchDelay: zInt().optional(),
-  launchDelayRemaining: zInt().optional(),
 });
 type TransportShipExecutionState = z.infer<
   typeof TransportShipExecutionStateSchema

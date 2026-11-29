@@ -182,9 +182,6 @@ export class Config {
   instantBuild(): boolean {
     return this._gameConfig.instantBuild;
   }
-  boatSwarm(): boolean {
-    return this._gameConfig.boatSwarm ?? false;
-  }
   disableAlliances(): boolean {
     // customAllianceDuration === 0 disables alliances (the "custom alliances"
     // control at 0). The legacy boolean is still honored for older configs.

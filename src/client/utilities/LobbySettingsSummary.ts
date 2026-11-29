@@ -74,11 +74,6 @@ export function notableLobbySettings(
       label: translateText("game_settings.instant_build"),
       value: enabled,
     });
-  if (c.boatSwarm)
-    items.push({
-      label: translateText("game_settings.boat_swarm"),
-      value: enabled,
-    });
   if (c.randomSpawn)
     items.push({
       label: translateText("game_settings.random_spawn"),
