@@ -42,6 +42,16 @@ export class TrailPass {
 
   private trailsDirty = false;
   private fullUploadPending = false;
+  private hasTrails = true;
+
+  /** Whether active unit trails currently exist on the map. */
+  get hasActiveTrails(): boolean {
+    return this.hasTrails;
+  }
+
+  setHasTrails(hasTrails: boolean): void {
+    this.hasTrails = hasTrails;
+  }
 
   /**
    * Reference to the caller-owned trail state (R16UI: 0=none, owner in bits
@@ -117,7 +127,7 @@ export class TrailPass {
   // ---------------------------------------------------------------------------
 
   /** Live-game path: reference the game's own trail array directly. */
-  setLiveRef(trailState: Uint16Array): void {
+  setLiveRef(trailState: Uint16Array, hasTrails?: boolean): void {
     this.liveTrailRef = trailState;
     this.trailsDirty = true;
     this.fullUploadPending = true;
@@ -126,6 +136,8 @@ export class TrailPass {
     this.scatter.clear();
     this.scatterRowMin = Infinity;
     this.scatterRowMax = -1;
+    // Undefined hasTrails means the frame source doesn't track trail presence -> draw.
+    this.hasTrails = hasTrails ?? true;
   }
 
   /** Live trail delta: update live ref + accept dirty row range or tile list from TrailManager. */
@@ -134,8 +146,10 @@ export class TrailPass {
     dirtyRowMin: number,
     dirtyRowMax: number,
     changedTiles?: readonly number[],
+    hasTrails?: boolean,
   ): void {
     this.liveTrailRef = trailState;
+    this.hasTrails = hasTrails ?? true;
     const isRowUploadPending = this.dirtyRowMax >= 0;
 
     // Sparse scatter path only runs when no full or row upload is already pending;
@@ -237,6 +251,7 @@ export class TrailPass {
   /** Draw trail overlay. Blending must be enabled by caller. */
   draw(cameraMatrix: Float32Array): void {
     this.flushTexture();
+    if (!this.hasTrails) return;
     const gl = this.gl;
 
     gl.useProgram(this.program);

@@ -214,6 +214,7 @@ export class GameView implements GameLike {
       revealedRailTiles: this.railroadCache.revealedRailTiles,
       trailDirtyRowMin: 0,
       trailDirtyRowMax: -1,
+      hasTrails: false,
       // Derived data — populated each tick by populateFrame(). Empty defaults
       // here so the type is satisfied before the first update().
       playerStatus: new Map(),
@@ -548,6 +549,7 @@ export class GameView implements GameLike {
     f.trailDirtyRowMax = this.trailManager.dirtyRowMax;
     // References TrailManager's live array; must be read before the next tick clears it.
     f.changedTrailTiles = this.trailManager.changedTiles;
+    f.hasTrails = this.trailManager.hasTrails();
 
     f.playerStatus = computePlayerStatus(this._playerStates, this._unitStates, {
       localPlayerSmallID: this._myPlayer?.smallID() ?? 0,

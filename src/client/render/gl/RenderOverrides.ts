@@ -149,6 +149,10 @@ export function applyGraphicsOverrides(
     settings.passEnabled.falloutBloom = overrides.passEnabled.fallout;
     settings.passEnabled.falloutLight = overrides.passEnabled.fallout;
   }
+  if (overrides.passEnabled?.territoryPatterns !== undefined) {
+    settings.passEnabled.territoryPatterns =
+      overrides.passEnabled.territoryPatterns;
+  }
   if (overrides.terrain?.backgroundColor !== undefined) {
     settings.terrain.backgroundColor = overrides.terrain.backgroundColor;
   }

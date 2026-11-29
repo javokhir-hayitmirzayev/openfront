@@ -5,6 +5,32 @@
     "overrides": {}
   },
   {
+    "nameKey": "graphics_setting.preset_performance",
+    "descKey": "graphics_setting.preset_performance_desc",
+    "overrides": {
+      "renderScale": 1,
+      "targetFps": 30,
+      "reduceHudBlur": true,
+      "lighting": {
+        "ambient": 1
+      },
+      "passEnabled": {
+        "fallout": false,
+        "fx": false,
+        "territoryPatterns": false
+      },
+      "smallPlayerGlow": {
+        "strength": 0
+      },
+      "cosmetics": {
+        "territorySkins": false
+      },
+      "railroad": {
+        "railMinZoom": 5
+      }
+    }
+  },
+  {
     "nameKey": "graphics_setting.preset_night",
     "descKey": "graphics_setting.preset_night_desc",
     "overrides": { "lighting": { "ambient": 0.36 } }

@@ -37,6 +37,7 @@ import { clearSavedLooks } from "./components/card/SavedLooks";
 import { MapLayerController } from "./controllers/MapLayerController";
 import { cancelPendingResume, setGameInProgress } from "./Cosmetics";
 import { isDesktopShell } from "./DesktopShell";
+import { applyDisplayPrefs } from "./DisplayPrefs";
 import { GameHealth } from "./GameHealth";
 import { GameMetrics } from "./GameMetrics";
 import { createRenderer, GameRenderer } from "./hud/GameRenderer";
@@ -626,6 +627,60 @@ function createWebGLView(
   return { view, glCanvas, cachedWebGLFrameCallback };
 }
 
+/**
+ * Pure frame-pacer step using an accumulator (`lastRenderMs + interval`) so
+ * display refresh rates like 75 Hz or 144 Hz converge onto the target FPS
+ * without systematic drift, while resetting if far behind (e.g. after tab
+ * backgrounding or a stall).
+ */
+export function stepFramePacer(
+  nowMs: number,
+  lastRenderMs: number,
+  targetFps?: number | "unlimited",
+): { render: boolean; nextLastRenderMs: number } {
+  if (
+    targetFps === undefined ||
+    targetFps === "unlimited" ||
+    typeof targetFps !== "number" ||
+    targetFps <= 0
+  ) {
+    return { render: true, nextLastRenderMs: nowMs };
+  }
+  if (lastRenderMs < 0) {
+    return { render: true, nextLastRenderMs: nowMs };
+  }
+  const interval = 1000 / targetFps;
+  // 2ms tolerance absorbs display refresh timer jitter (e.g. 15.9ms vs 16.6ms on 60Hz)
+  if (nowMs - lastRenderMs < interval - 2) {
+    return { render: false, nextLastRenderMs: lastRenderMs };
+  }
+  let nextLastRenderMs = lastRenderMs + interval;
+  if (nowMs - nextLastRenderMs >= interval) {
+    nextLastRenderMs = nowMs;
+  }
+  return { render: true, nextLastRenderMs };
+}
+
+/**
+ * Pure function to test whether a frame should be rendered based on target FPS and timestamps.
+ * Allows unit testing frame-cap skipping logic with fake timestamps.
+ */
+export function shouldRenderFrame(
+  nowMs: number,
+  lastRenderMs: number,
+  targetFps?: number | "unlimited",
+): boolean {
+  return stepFramePacer(nowMs, lastRenderMs, targetFps).render;
+}
+
+export function shouldSkipFrame(
+  nowMs: number,
+  lastRenderMs: number,
+  targetFps?: number | "unlimited",
+): boolean {
+  return !shouldRenderFrame(nowMs, lastRenderMs, targetFps);
+}
+
 function mountWebGLFrameLoop(
   terrainMap: TerrainMapData,
   view: MapRenderer,
@@ -635,6 +690,7 @@ function mountWebGLFrameLoop(
   gameView: GameView,
   eventBus: EventBus,
   onFrame: (nowMs: number) => void,
+  getTargetFps?: () => number | "unlimited" | undefined,
 ): { builder: WebGLFrameBuilder; stopFrameLoop: () => void } {
   const gameMap = terrainMap.gameMap;
   const mapWidth = gameMap.width();
@@ -694,10 +750,20 @@ function mountWebGLFrameLoop(
   // TransformHandler, pushes it to WebGL, and synchronously invokes the
   // renderer's captured frame callback (which draws). One RAF = one
   // synchronized camera-update + WebGL render.
+  let lastRenderMs = -1;
   let rafId: number | null = null;
   const driveFrame = (nowMs: number): void => {
-    onFrame(nowMs);
-    syncCamera();
+    const targetFps = getTargetFps?.();
+    const { render, nextLastRenderMs } = stepFramePacer(
+      nowMs,
+      lastRenderMs,
+      targetFps,
+    );
+    if (render) {
+      lastRenderMs = nextLastRenderMs;
+      onFrame(nowMs);
+      syncCamera();
+    }
     rafId = requestAnimationFrame(driveFrame);
   };
   rafId = requestAnimationFrame(driveFrame);
@@ -804,6 +870,7 @@ async function createClientGame(
 
   // Main.ts creates the mixer on page load; fall back for entry points that
   // start a game without it (tests, embedded shells).
+  let cachedTargetFps = userSettings.graphicsOverrides().targetFps;
   const soundManager = new SoundManager(
     eventBus,
     audioMixer() ?? initAudioMixer(userSettings),
@@ -819,6 +886,7 @@ async function createClientGame(
       return settings;
     };
 
+    applyDisplayPrefs(userSettings.graphicsOverrides());
     const { view, glCanvas, cachedWebGLFrameCallback } = createWebGLView(
       gameMap,
       config,
@@ -875,7 +943,10 @@ async function createClientGame(
       });
     let cosmeticVisibility = cosmeticVisibilityKey();
     const onGraphicsChanged = (): void => {
+      cachedTargetFps = userSettings.graphicsOverrides().targetFps;
+      applyDisplayPrefs(userSettings.graphicsOverrides());
       regenerateRenderSettings();
+      view.resize();
       refreshDerivedGraphics();
       // Re-resolving every player's cosmetics is heavier than the rest, so
       // only do it when the cosmetics visibility itself changed.
@@ -946,8 +1017,9 @@ async function createClientGame(
       eventBus,
       (nowMs) => {
         metrics.recordFrame(nowMs);
-        health.recordFrame(nowMs);
+        health.recordFrame(nowMs, cachedTargetFps);
       },
+      () => cachedTargetFps,
     );
 
     // Releases all WebGL/DOM resources this game created. Without it, stopping

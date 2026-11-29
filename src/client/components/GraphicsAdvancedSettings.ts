@@ -396,6 +396,59 @@ export class GraphicsAdvancedSettings extends LitElement {
     this.requestUpdate();
   }
 
+  private patchPerformance(patch: {
+    renderScale?: number | "auto";
+    targetFps?: number | "unlimited";
+    reduceHudBlur?: boolean;
+  }) {
+    const current = this.userSettings.graphicsOverrides();
+    this.writeOverrides({
+      ...current,
+      ...patch,
+    });
+    this.requestUpdate();
+  }
+
+  // ---- Performance ----
+
+  private currentRenderScale(): string {
+    const scale = this.userSettings.graphicsOverrides().renderScale;
+    return scale !== undefined ? String(scale) : "auto";
+  }
+
+  private onRenderScaleChange(event: CustomEvent<{ value: string | number }>) {
+    const val = event.detail.value;
+    if (val === "auto") {
+      this.patchPerformance({ renderScale: "auto" });
+    } else {
+      const num = Number(val);
+      this.patchPerformance({ renderScale: isNaN(num) ? "auto" : num });
+    }
+  }
+
+  private currentTargetFps(): string {
+    const fps = this.userSettings.graphicsOverrides().targetFps;
+    return fps !== undefined ? String(fps) : "unlimited";
+  }
+
+  private onTargetFpsChange(event: CustomEvent<{ value: string | number }>) {
+    const val = event.detail.value;
+    if (val === "unlimited" || val === 0 || val === "0") {
+      this.patchPerformance({ targetFps: "unlimited" });
+    } else {
+      const num = Number(val);
+      this.patchPerformance({ targetFps: isNaN(num) ? "unlimited" : num });
+    }
+  }
+
+  private currentReduceHudBlur(): boolean {
+    return this.userSettings.graphicsOverrides().reduceHudBlur ?? false;
+  }
+
+  private onToggleReduceHudBlur(event: CustomEvent<{ checked: boolean }>) {
+    this.patchPerformance({ reduceHudBlur: event.detail.checked });
+  }
+
   // ---- Lighting ----
 
   private currentAmbientLevel(): number {
@@ -1039,6 +1092,49 @@ export class GraphicsAdvancedSettings extends LitElement {
     const whole = (v: number) => String(Math.round(v));
 
     return html`
+      <!-- ⚡ Performance -->
+      ${GraphicsAdvancedSettings.section("graphics_setting.section_performance")}
+      <setting-select
+        label=${translateText("graphics_setting.render_scale_label")}
+        description=${translateText("graphics_setting.render_scale_desc")}
+        id="render-scale-select"
+        .value=${this.currentRenderScale()}
+        .options=${[
+          {
+            value: "auto",
+            label: translateText("graphics_setting.render_scale_auto"),
+          },
+          { value: "2", label: "2x" },
+          { value: "1.5", label: "1.5x" },
+          { value: "1", label: "1x" },
+        ]}
+        @change=${this.onRenderScaleChange}
+      ></setting-select>
+
+      <setting-select
+        label=${translateText("graphics_setting.target_fps_label")}
+        description=${translateText("graphics_setting.target_fps_desc")}
+        id="target-fps-select"
+        .value=${this.currentTargetFps()}
+        .options=${[
+          {
+            value: "unlimited",
+            label: translateText("graphics_setting.target_fps_unlimited"),
+          },
+          { value: "60", label: "60 FPS" },
+          { value: "30", label: "30 FPS" },
+        ]}
+        @change=${this.onTargetFpsChange}
+      ></setting-select>
+
+      <setting-toggle
+        label=${translateText("graphics_setting.reduce_hud_blur_label")}
+        description=${translateText("graphics_setting.reduce_hud_blur_desc")}
+        id="reduce-hud-blur-toggle"
+        .checked=${this.currentReduceHudBlur()}
+        @change=${this.onToggleReduceHudBlur}
+      ></setting-toggle>
+
       <!-- 💡 Lighting -->
       ${GraphicsAdvancedSettings.section("graphics_setting.section_lighting")}
       <setting-slider

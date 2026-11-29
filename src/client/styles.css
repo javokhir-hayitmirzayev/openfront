@@ -65,6 +65,41 @@
   box-shadow: var(--shadow-hud-panel);
 }
 
+/* Performance mode / reduce HUD blur: replace GPU backdrop blurs on the in-game
+   HUD with a solid translucent background (>= 85% alpha regardless of --hud-opacity) */
+html.no-hud-blur body.in-game {
+  --backdrop-blur-hud: 0px;
+  --color-hud-panel: color-mix(
+    in srgb,
+    var(--color-surface) max(85%, calc(90% * var(--hud-opacity, 1))),
+    transparent
+  );
+}
+
+html.no-hud-blur
+  body.in-game
+  :is(
+    .hud-panel,
+    .side-bar\:hud-panel,
+    [data-game-toast-content],
+    [class*="backdrop-blur-hud"],
+    heads-up-message [class*="backdrop-blur"],
+    replay-viewer > div > [class*="backdrop-blur"]
+  ) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.no-hud-blur
+  body.in-game
+  :is(.hud-panel, .side-bar\:hud-panel, .bg-hud-panel) {
+  background-color: color-mix(
+    in srgb,
+    var(--color-surface) max(85%, calc(90% * var(--hud-opacity, 1))),
+    transparent
+  );
+}
+
 /* Reuse the settings controls with the compact rows of the HUD, not page cards. */
 .graphics-settings-panel
   :is(setting-slider, setting-color, setting-select)

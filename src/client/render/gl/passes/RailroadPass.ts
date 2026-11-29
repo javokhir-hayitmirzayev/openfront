@@ -123,6 +123,11 @@ export class RailroadPass {
    */
   private liveRailroadRef: Uint8Array | null = null;
   private railroadDirty = false;
+  private hasRailroads = false;
+
+  get hasActiveRailroads(): boolean {
+    return this.hasRailroads;
+  }
 
   /**
    * Current ghost overlay content, sparse: tile ref → texel value (1-6 =
@@ -218,10 +223,7 @@ export class RailroadPass {
     gl.uniform1f(this.uGhostOwnerID, 0);
 
     // R8UI terrain texture (static, uploaded once for bridge detection; reuses shared texture if provided)
-    if (terrainBytesOrTex instanceof WebGLTexture) {
-      this.terrainTex = terrainBytesOrTex;
-      this.ownsTerrainTex = false;
-    } else {
+    if (terrainBytesOrTex instanceof Uint8Array) {
       this.terrainTex = createTexture2D(gl, {
         width: mapW,
         height: mapH,
@@ -232,6 +234,9 @@ export class RailroadPass {
         filter: gl.NEAREST,
       });
       this.ownsTerrainTex = true;
+    } else {
+      this.terrainTex = terrainBytesOrTex;
+      this.ownsTerrainTex = false;
     }
 
     // R8UI railroad texture (null data = zero-initialized per the WebGL spec)
@@ -262,6 +267,14 @@ export class RailroadPass {
   uploadRailroadState(railroadState: Uint8Array): void {
     this.liveRailroadRef = railroadState;
     this.railroadDirty = true;
+    let any = false;
+    for (let i = 0; i < railroadState.length; i++) {
+      if (railroadState[i] !== 0) {
+        any = true;
+        break;
+      }
+    }
+    this.hasRailroads = any;
   }
 
   setLocalPlayer(smallID: number): void {
@@ -422,6 +435,9 @@ export class RailroadPass {
       );
       this.railroadDirty = false;
     }
+
+    const hasGhost = this.ghostTiles.size > 0;
+    if (!this.hasRailroads && !hasGhost) return;
 
     gl.useProgram(this.program);
     gl.uniformMatrix3fv(this.uCamera, false, cameraMatrix);

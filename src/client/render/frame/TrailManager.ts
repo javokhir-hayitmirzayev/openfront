@@ -56,6 +56,11 @@ export class TrailManager {
     return this.trailState;
   }
 
+  /** Whether any active unit trails currently exist. */
+  hasTrails(): boolean {
+    return this.unitTrails.size > 0;
+  }
+
   /** Lowest row modified in the current tick. */
   get dirtyRowMin(): number {
     return this._dirtyRowMin;

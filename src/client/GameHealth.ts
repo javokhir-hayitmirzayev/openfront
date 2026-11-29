@@ -12,6 +12,28 @@ export interface GameHealthContext {
   active: boolean;
 }
 
+/**
+ * Low-FPS warning and recovery thresholds for a given frame-rate cap.
+ * Unlimited / unset preserves the original 30 FPS warn / 35 FPS recover thresholds.
+ */
+export function fpsThresholds(targetFps?: number | "unlimited"): {
+  warnBelow: number;
+  recoverAt: number;
+} {
+  if (
+    targetFps === undefined ||
+    targetFps === "unlimited" ||
+    typeof targetFps !== "number" ||
+    targetFps <= 0
+  ) {
+    return { warnBelow: 30, recoverAt: 35 };
+  }
+  return {
+    warnBelow: Math.min(30, targetFps * 0.8),
+    recoverAt: Math.min(35, targetFps * 0.9),
+  };
+}
+
 /** Client-only diagnostics. All timestamps use the performance.now() clock. */
 export class GameHealth {
   private roundTrips: number[] = [];
@@ -48,7 +70,7 @@ export class GameHealth {
     this.clearState();
   }
 
-  recordFrame(nowMs: number): void {
+  recordFrame(nowMs: number, targetFps?: number | "unlimited"): void {
     if (!this.sampling) return;
     if (this.lastFrameAt !== null) {
       const elapsed = nowMs - this.lastFrameAt;
@@ -58,14 +80,15 @@ export class GameHealth {
         this.frameWindowCount++;
         if (this.frameWindowMs >= 1000) {
           const fps = (this.frameWindowCount * 1000) / this.frameWindowMs;
-          if (fps < 30) {
+          const { warnBelow, recoverAt } = fpsThresholds(targetFps);
+          if (fps < warnBelow) {
             // One blocked frame is jank, not sustained low FPS. Require
             // several completed windows before displaying the warning.
             this.lowFrameMs += Math.min(this.frameWindowMs, 1000);
             this.lowFrameRate = this.lowFrameMs >= 3000;
-          } else if (!this.lowFrameRate || fps >= 35) {
-            // An incomplete streak must stay continuously below 30 FPS.
-            // Only an active warning uses the 35 FPS recovery threshold.
+          } else if (!this.lowFrameRate || fps >= recoverAt) {
+            // An incomplete streak must stay continuously below warnBelow.
+            // Only an active warning uses the recoverAt recovery threshold.
             this.lowFrameMs = 0;
             this.lowFrameRate = false;
           }

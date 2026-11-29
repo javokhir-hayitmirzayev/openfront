@@ -120,6 +120,7 @@ import { modalRouter } from "./ModalRouter";
 import { updateAccountNavButton } from "./NavAccountButton";
 import { initNavigation } from "./Navigation";
 import { capturePagePin } from "./PagePin";
+import { applyDisplayPrefs } from "./DisplayPrefs";
 import { setPurchaseAccountRefresh, watchPlayPurchases } from "./Payments";
 import { fallbackPlayerName, LAPSE_NOTICE_KEY } from "./PlayerName";
 import { updatePortalNavButton } from "./PortalAccountButton";
@@ -193,7 +194,11 @@ import {
   promotionsPromptStringsReady,
 } from "./Promotions";
 import { UsernameInput } from "./UsernameInput";
-import { UserSettings } from "./UserSettings";
+import {
+  GRAPHICS_KEY,
+  USER_SETTINGS_CHANGED_EVENT,
+  UserSettings,
+} from "./UserSettings";
 import "./components/BannedModal";
 import "./components/DesktopStatusBar";
 import "./components/MarketingConsentToast";
@@ -456,6 +461,11 @@ class Client {
     document.documentElement.style.setProperty(
       "--hud-opacity",
       String(this.userSettings.hudOpacity()),
+    );
+    applyDisplayPrefs(this.userSettings.graphicsOverrides());
+    globalThis.addEventListener(
+      `${USER_SETTINGS_CHANGED_EVENT}:${GRAPHICS_KEY}`,
+      () => applyDisplayPrefs(this.userSettings.graphicsOverrides()),
     );
 
     flushReloadToast();

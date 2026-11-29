@@ -696,9 +696,10 @@ export class GPURenderer {
   uploadTileAndTrailState(
     tileState: Uint16Array,
     trailState: Uint16Array,
+    hasTrails?: boolean,
   ): void {
     this.territoryPass.setLiveRef(tileState);
-    this.trailPass.setLiveRef(trailState);
+    this.trailPass.setLiveRef(trailState, hasTrails);
   }
 
   uploadLiveDelta(
@@ -719,12 +720,14 @@ export class GPURenderer {
     dirtyRowMin: number,
     dirtyRowMax: number,
     changedTiles?: readonly number[],
+    hasTrails?: boolean,
   ): void {
     this.trailPass.applyLiveDelta(
       trailState,
       dirtyRowMin,
       dirtyRowMax,
       changedTiles,
+      hasTrails,
     );
   }
 

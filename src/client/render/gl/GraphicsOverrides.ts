@@ -96,6 +96,7 @@ export const GraphicsOverridesSchema = z
         // Nuclear fallout effects: the broiling green territory bloom and its
         // light emission in day/night mode. Disable to improve performance.
         fallout: z.boolean(),
+        territoryPatterns: z.boolean(),
       })
       .partial(),
     terrain: z
@@ -146,6 +147,18 @@ export const GraphicsOverridesSchema = z
     mapLayerVisibility: z.record(z.string(), z.boolean()),
     /** Per-layer alpha (opacity 0–1) keyed by layer id. */
     mapLayerAlpha: z.record(z.string(), z.number().min(0).max(1)),
+    /**
+     * Render scale / DPR cap: "auto" (default, min(dpr, 2)), or explicit cap (1, 1.5, 2).
+     */
+    renderScale: z.union([z.literal("auto"), z.number()]),
+    /**
+     * Frame rate cap: "unlimited" (default, 0), or numeric target (30, 60).
+     */
+    targetFps: z.union([z.literal("unlimited"), z.number()]),
+    /**
+     * When true, disables backdrop blur on HUD panels over the WebGL canvas.
+     */
+    reduceHudBlur: z.boolean(),
   })
   .partial();
 

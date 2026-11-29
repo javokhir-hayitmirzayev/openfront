@@ -20,6 +20,7 @@ export interface FrameUploadTarget {
   uploadTileAndTrailState(
     tileState: Uint16Array,
     trailState: Uint16Array,
+    hasTrails?: boolean,
   ): void;
   uploadLiveDelta(
     tileState: Uint16Array,
@@ -30,6 +31,7 @@ export interface FrameUploadTarget {
     dirtyRowMin: number,
     dirtyRowMax: number,
     changedTiles?: readonly number[],
+    hasTrails?: boolean,
   ): void;
   updateSpiralRibbons(ribbons: readonly SpiralRibbon[]): void;
   uploadRailroadState(data: Uint8Array): void;
@@ -75,10 +77,15 @@ export function uploadFrameData(
         frame.trailDirtyRowMin,
         frame.trailDirtyRowMax,
         frame.changedTrailTiles,
+        frame.hasTrails,
       );
     }
   } else {
-    view.uploadTileAndTrailState(frame.tileState, frame.trailState);
+    view.uploadTileAndTrailState(
+      frame.tileState,
+      frame.trailState,
+      frame.hasTrails,
+    );
   }
   // Live refs into SpiralTrails; streams only newly appended samples, and a
   // no-op while no spiral nuke is in flight.

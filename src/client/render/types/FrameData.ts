@@ -55,6 +55,7 @@ export interface FrameData {
   readonly trailDirtyRowMin: number;
   readonly trailDirtyRowMax: number;
   readonly changedTrailTiles?: readonly number[];
+  readonly hasTrails?: boolean;
 
   /**
    * Live spiral nukeTrail ribbons (helix polylines from SpiralTrails) —

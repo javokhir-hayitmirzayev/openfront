@@ -118,6 +118,7 @@ export class ReplayFrameBuilder {
       revealedRailTiles: this.railroads.revealedRailTiles,
       trailDirtyRowMin: 0,
       trailDirtyRowMax: -1,
+      hasTrails: false,
       playerStatus: new Map(),
       relationMatrix: new Uint8Array(0),
       relationSize: 0,
@@ -205,6 +206,8 @@ export class ReplayFrameBuilder {
     this.updateTrails(f.units);
     fd.trailDirtyRowMin = this.trails.dirtyRowMin;
     fd.trailDirtyRowMax = this.trails.dirtyRowMax;
+    fd.changedTrailTiles = this.trails.changedTiles;
+    fd.hasTrails = this.trails.hasTrails();
     fd.railroadDirty = this.railroads.railroadDirty;
     this.railroads.clearDirty();
 

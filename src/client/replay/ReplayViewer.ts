@@ -38,6 +38,7 @@ import {
 } from "../hud/layers/SettingsModal";
 import { MouseMoveEvent } from "../InputHandler";
 import type { JoinLobbyEvent } from "../Main";
+import { applyDisplayPrefs } from "../DisplayPrefs";
 import { buildTerrainRowSpans } from "../render/frame/derive/TerrainRowSpans";
 import { uploadFrameData } from "../render/frame/Upload";
 import {
@@ -481,6 +482,7 @@ export class ReplayViewer extends LitElement {
 
     await this.updateComplete;
     if (this.abort.signal.aborted) return;
+    applyDisplayPrefs(userSettings.graphicsOverrides());
     const canvas = this.querySelector<HTMLCanvasElement>("canvas")!;
     const { view, draw } = this.createRenderer(
       canvas,
@@ -534,7 +536,9 @@ export class ReplayViewer extends LitElement {
     globalThis.addEventListener(
       `${USER_SETTINGS_CHANGED_EVENT}:${GRAPHICS_KEY}`,
       () => {
+        applyDisplayPrefs(userSettings.graphicsOverrides());
         deepAssign(view.getSettings(), renderSettings(userSettings));
+        view.resize();
         view.rebuildTerrain();
         appearance.restyle(adapter);
       },

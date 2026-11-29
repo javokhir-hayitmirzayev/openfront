@@ -103,6 +103,18 @@ export class MapRenderer {
     if (rect.width > 0) this.renderer.resize(rect.width, rect.height);
   };
 
+  /** Re-evaluate canvas backing store size and camera viewport (e.g. after DPR change). */
+  resize(width?: number, height?: number): void {
+    if (width !== undefined && height !== undefined) {
+      if (width > 0 && height > 0) this.renderer?.resize(width, height);
+      return;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      this.renderer?.resize(rect.width, rect.height);
+    }
+  }
+
   private handleContextLost = (e: Event) => {
     // preventDefault is what asks the browser to restore the context. Disposal
     // must then leave the context alone: calling loseContext() re-loses it
@@ -183,20 +195,23 @@ export class MapRenderer {
     dirtyRowMin: number,
     dirtyRowMax: number,
     changedTiles?: readonly number[],
+    hasTrails?: boolean,
   ): void {
     this.renderer?.uploadLiveTrailDelta(
       trailState,
       dirtyRowMin,
       dirtyRowMax,
       changedTiles,
+      hasTrails,
     );
   }
   /** Upload full tile + trail state without resetting bloom (for live play). */
   uploadTileAndTrailState(
     tileState: Uint16Array,
     trailState: Uint16Array,
+    hasTrails?: boolean,
   ): void {
-    this.renderer?.uploadTileAndTrailState(tileState, trailState);
+    this.renderer?.uploadTileAndTrailState(tileState, trailState, hasTrails);
   }
   updateSpiralRibbons(ribbons: readonly SpiralRibbon[]): void {
     this.renderer?.updateSpiralRibbons(ribbons);
