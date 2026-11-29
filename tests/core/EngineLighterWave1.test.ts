@@ -62,15 +62,17 @@ describe("nukes waiting in a silo", () => {
     }
     expect(silo.missileTimerQueue()).toHaveLength(0);
 
-    game.addExecution(
-      new ConstructionExecution(
-        player,
-        UnitType.AtomBomb,
-        game.ref(60, 60),
-        undefined,
-        5,
-      ),
-    );
+    for (let i = 0; i < 5; i++) {
+      game.addExecution(
+        new ConstructionExecution(
+          player,
+          UnitType.AtomBomb,
+          game.ref(60, 60),
+          undefined,
+          1,
+        ),
+      );
+    }
 
     // Per nuke: engine waitTicks after each tick, and the waitTicks values
     // the client was sent.
@@ -93,7 +95,7 @@ describe("nukes waiting in a silo", () => {
 
     expect(engineWaits.size).toBe(5);
     const firstWaits = [...engineWaits.values()].map((w) => w[0]).sort();
-    // Launches from one silo trail each other: some nukes really wait.
+    // Separate single-bomb orders from one silo trail each other: some nukes really wait.
     expect(Math.max(...firstWaits)).toBeGreaterThan(0);
 
     for (const [id, waits] of engineWaits) {
