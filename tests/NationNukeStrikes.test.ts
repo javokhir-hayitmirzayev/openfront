@@ -445,7 +445,8 @@ describe("Nation nuke saving", () => {
         difficulty,
         { split: 20, humanFrom: 20 },
       );
-      setTroops(game, nation, human, 1_000_000, 1_000_000);
+      setTroops(game, nation, human, 200_000, 200_000);
+      expect(nation.troops()).toBeLessThan(game.config().maxTroops(nation));
       nation.removeGold(nation.gold() - 20_000_000n);
       const launch = () => {
         nukeBehavior.maybeSendNuke();
@@ -485,6 +486,14 @@ describe("Nation rival MIRVs", () => {
   it("Hard: MIRVs a neighbor about its size and attacks once the last warhead lands", async () => {
     const { game, nation, human, nukeBehavior } = await setupFront(
       Difficulty.Hard,
+    );
+    // A neighbor big enough to MIRV doesn't fit this map, so shrink the hydrogen bomb blast it's measured by
+    const config = game.config();
+    const magnitudes = config.nukeMagnitudes.bind(config);
+    vi.spyOn(config, "nukeMagnitudes").mockImplementation((type) =>
+      type === UnitType.HydrogenBomb
+        ? { inner: 40, outer: 50 }
+        : magnitudes(type),
     );
     setTroops(game, nation, human, 1_000_000, 1_000_000);
     expect(considerMirv(mirvBehavior(game, nation))).toBe(true);

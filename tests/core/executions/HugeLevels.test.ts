@@ -72,7 +72,10 @@ describe("huge structure levels", () => {
 
     const exec = new PortExecution(myPort);
     exec.init(game, 0);
-    const list = exec.tradingPorts();
+    const weighted = exec.tradingPorts();
+    const list = weighted.flatMap(({ port, weight }) =>
+      Array<Unit>(weight).fill(port),
+    );
     expect(list.length).toBeGreaterThan(3);
 
     const oldRandom = new PseudoRandom(1234);
@@ -80,7 +83,7 @@ describe("huge structure levels", () => {
     (exec as unknown as { random: PseudoRandom }).random = newRandom;
     for (let i = 0; i < 500; i++) {
       const expected = oldRandom.randElement(list);
-      expect(exec.pickTradingPort()).toBe(expected);
+      expect(exec.pickTradingPort(weighted)).toBe(expected);
     }
   });
 
@@ -98,7 +101,7 @@ describe("huge structure levels", () => {
     exec.init(game, 0);
     const start = performance.now();
     for (let i = 0; i < 100; i++) {
-      expect(exec.pickTradingPort()).toBe(bigPort);
+      expect(exec.pickTradingPort(exec.tradingPorts())).toBe(bigPort);
     }
     const ms = performance.now() - start;
     console.log(`100 partner picks with a level-1M port: ${ms.toFixed(1)} ms`);

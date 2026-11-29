@@ -1,7 +1,8 @@
-﻿import { Structures } from "@openfront/engine-api/game/GameTypes";
+import { Structures } from "@openfront/engine-api/game/GameTypes";
 import { PseudoRandom } from "@openfront/engine-lib/PseudoRandom";
 import {
   VersionedSchema,
+  zFinite,
   zNum,
   zPlayerRef,
   zRandom,
@@ -39,6 +40,10 @@ export class TribeExecution implements Execution {
     this.triggerRatio = this.random.nextInt(50, 60) / 100;
     this.reserveRatio = this.random.nextInt(30, 40) / 100;
     this.expandRatio = this.random.nextInt(10, 20) / 100;
+  }
+
+  playerID(): string {
+    return this.tribe.id();
   }
 
   activeDuringSpawnPhase(): boolean {
@@ -197,9 +202,9 @@ const TribeStateSchema = z.object({
   attackBehavior: VersionedSchema.nullable(),
   attackRate: zNum(),
   attackTick: zNum(),
-  triggerRatio: zNum(),
-  reserveRatio: zNum(),
-  expandRatio: zNum(),
+  triggerRatio: zFinite(),
+  reserveRatio: zFinite(),
+  expandRatio: zFinite(),
 });
 type TribeState = z.infer<typeof TribeStateSchema>;
 

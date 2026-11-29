@@ -8,6 +8,7 @@ import {
 import {
   GameConfigPatch,
   isValidGameID,
+  MAX_BOTS,
   TeamCountConfig,
 } from "@openfront/engine-api/Schemas";
 import { DoomsdayClockSpeed } from "@openfront/engine-lib/game/DoomsdayClock";
@@ -36,17 +37,25 @@ import { CopyButton } from "./components/CopyButton";
 import "./components/GameConfigSettings";
 import "./components/InputCard";
 import "./components/InsufficientCurrencyDialog";
+import "./components/JingleJamTracker";
 // The type import below is erased at runtime; keep this to register the dialog.
 // oxlint-disable-next-line import/no-duplicates -- Required custom-element registration.
 import "./components/ListLobbyDialog";
 import { ListLobbyOptions } from "./components/ListLobbyDialog";
 import "./components/LobbyPlayerView";
+import "./components/LobbyPresetControls";
 import "./components/PlutoniumIcon";
 import "./components/ToggleInputCard";
 import { inviteFriendsButton } from "./components/ui/InviteFriendsButton";
 import { modalHeader } from "./components/ui/ModalHeader";
 import { fetchCosmetics, InsufficientCurrency } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
+import {
+  deleteLobbyPreset,
+  LobbyPreset,
+  LobbyPresetConfig,
+  saveLobbyPreset,
+} from "./LobbyPresets";
 import { JoinLobbyEvent } from "./Main";
 import { terrainMapFileLoader } from "./TerrainMapFileLoader";
 import { UserSettings } from "./UserSettings";
@@ -55,6 +64,7 @@ import {
   getNationsForCompactMap,
   getRandomMapType,
   getUpdatedDisabledUnits,
+  nationsConfigToSlider,
   parseBoundedFloatFromInput,
   parseBoundedIntegerFromInput,
   preventDisallowedKeys,
@@ -74,6 +84,14 @@ export class HostLobbyModal extends BaseModal {
   constructor() {
     super();
     this.id = "page-host-lobby";
+  }
+
+  @state() private lobbyPresets: LobbyPreset[] = [];
+  @state() private selectedPresetName: string = "";
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    this.lobbyPresets = this.userSettings.getLobbyPresets();
   }
   @state() private bots: number = 400;
   @state() private spawnImmunity: boolean = false;
@@ -281,12 +299,19 @@ export class HostLobbyModal extends BaseModal {
         this.close();
       },
       ariaLabel: translateText("common.back"),
-      // Both answer "get my friends into this lobby", so they sit together —
-      // the host is the player holding the code and deciding who joins, and
-      // was the one surface the invite button originally missed. Paired behind
-      // a wrapper only when the invite is present, so a browser renders exactly
-      // the markup it did before.
+      // Copy and invite both answer "get my friends into this lobby", so they
+      // sit together — the host is the player holding the code and deciding
+      // who joins, and was the one surface the invite button originally missed.
       rightContent: (() => {
+        const presets = html`<lobby-preset-controls
+          .presets=${this.lobbyPresets}
+          .selectedName=${this.selectedPresetName}
+          ?disabled=${this.publiclyListed}
+          @preset-select=${this.handlePresetSelect}
+          @preset-load=${this.handlePresetLoad}
+          @preset-save=${this.handlePresetSave}
+          @preset-delete=${this.handlePresetDelete}
+        ></lobby-preset-controls>`;
         const copy = html`<copy-button
           .lobbyId=${this.lobbyId}
           .lobbySuffix=${this.lobbyUrlSuffix}
@@ -298,9 +323,9 @@ export class HostLobbyModal extends BaseModal {
         // no shadow lobby behind it — the invite would silently no-op. The
         // join modal gets this free from its own !currentLobbyId early return.
         const invite = this.lobbyId ? inviteFriendsButton() : undefined;
-        return invite
-          ? html`<div class="flex items-center gap-2">${copy}${invite}</div>`
-          : copy;
+        return html`<div class="flex flex-wrap items-center gap-2">
+          ${presets}${copy}${invite}
+        </div>`;
       })(),
     });
   }
@@ -663,6 +688,7 @@ export class HostLobbyModal extends BaseModal {
         <div
           class="flex-1 min-h-0 overflow-y-auto custom-scrollbar p-6 mr-1 mx-auto w-full max-w-5xl"
         >
+          <jj-tracker class="mb-6"></jj-tracker>
           ${
             this.publiclyListed
               ? html`<div
@@ -675,8 +701,8 @@ export class HostLobbyModal extends BaseModal {
           <!-- Players joined a listed lobby for its advertised settings, so
                they are frozen (the server rejects changes too). -->
           <game-config-settings
-            class="block ${this.publiclyListed ? "opacity-60" : ""}"
-            ?inert=${this.publiclyListed}
+            class="block"
+            .locked=${this.publiclyListed}
             .sectionGapClass=${"space-y-10"}
             .settings=${{
               map: {
@@ -695,7 +721,6 @@ export class HostLobbyModal extends BaseModal {
                 selected: this.teamCount,
               },
               options: {
-                titleKey: "game_settings.options",
                 bots: {
                   value: this.bots,
                   labelKey: "game_settings.bots",
@@ -824,7 +849,9 @@ export class HostLobbyModal extends BaseModal {
         </div>
 
         <!-- Player List / footer -->
-        <div class="p-6 pt-4 border-t border-white/10 bg-black/20 shrink-0">
+        <div
+          class="p-6 pt-4 compact:py-3 border-t border-white/10 bg-black/20 shrink-0"
+        >
           <o-button
             variant=${secondsRemaining !== null ? "warning" : "primary"}
             width="block"
@@ -892,7 +919,8 @@ export class HostLobbyModal extends BaseModal {
                 @cancel=${() => (this.showSubscriptionRequired = false)}
                 @confirm=${() => {
                   this.showSubscriptionRequired = false;
-                  window.location.href = "/#modal=store&tab=subscriptions";
+                  window.location.href =
+                    "/#modal=store&tab=subscriptions&from=host_lobby";
                 }}
               ></confirm-dialog>`
             : ""
@@ -902,6 +930,7 @@ export class HostLobbyModal extends BaseModal {
   }
 
   protected onOpen(args?: Record<string, unknown>): void {
+    this.lobbyPresets = this.userSettings.getLobbyPresets();
     // Re-armed here (not in onClose's reset) so that once
     // closeWithoutLeaving() disarms it, no close cascade — e.g. another
     // modal's close() navigating via showPage, which force-closes this one —
@@ -966,6 +995,7 @@ export class HostLobbyModal extends BaseModal {
             } as JoinLobbyEvent,
             bubbles: true,
             composed: true,
+            cancelable: true,
           }),
         );
       })
@@ -1001,6 +1031,7 @@ export class HostLobbyModal extends BaseModal {
         } as JoinLobbyEvent,
         bubbles: true,
         composed: true,
+        cancelable: true,
       }),
     );
   }
@@ -1057,6 +1088,7 @@ export class HostLobbyModal extends BaseModal {
     }
 
     // Reset all transient form state to ensure clean slate
+    this.selectedPresetName = "";
     this.selectedMap = GameMapType.World;
     this.selectedDifficulty = Difficulty.Easy;
     this.nations = 0;
@@ -1254,7 +1286,7 @@ export class HostLobbyModal extends BaseModal {
   private handleBotsChange = (e: Event) => {
     const customEvent = e as CustomEvent<{ value: number }>;
     const value = customEvent.detail.value;
-    if (isNaN(value) || value < 0 || value > 400) {
+    if (isNaN(value) || value < 0 || value > MAX_BOTS) {
       return;
     }
 
@@ -1690,6 +1722,8 @@ export class HostLobbyModal extends BaseModal {
       key = "private_lobby.listing_full";
     } else if (serverError === "listing_max_players_too_low") {
       key = "private_lobby.listing_max_players_too_low";
+    } else if (serverError === "listing_max_players_too_high") {
+      key = "private_lobby.listing_max_players_too_high";
     }
     showToast(translateText(key), "red", 3000);
   }
@@ -1710,6 +1744,187 @@ export class HostLobbyModal extends BaseModal {
       .slice(0, 200);
     return ids.length > 0 ? ids : undefined;
   }
+
+  private exportPresetConfig(): LobbyPresetConfig {
+    return {
+      gameMap: this.selectedMap,
+      useRandomMap: this.useRandomMap,
+      compactMap: this.compactMap,
+      difficulty: this.selectedDifficulty,
+      gameMode: this.gameMode,
+      teamCount: this.teamCount,
+      bots: this.bots,
+      nations: sliderToNationsConfig(this.nations, this.defaultNationCount),
+      infiniteGold: this.infiniteGold,
+      donateGold: this.donateGold,
+      infiniteTroops: this.infiniteTroops,
+      donateTroops: this.donateTroops,
+      instantBuild: this.instantBuild,
+      randomSpawn: this.randomSpawn,
+      maxTimer: this.maxTimer,
+      maxTimerValue: this.maxTimerValue,
+      disabledUnits: [...this.disabledUnits],
+      goldMultiplier: this.goldMultiplier,
+      goldMultiplierValue: this.goldMultiplierValue,
+      startingGold: this.startingGold,
+      startingGoldValue: this.startingGoldValue,
+      customAlliances: this.customAlliances,
+      customAllianceMinutes: this.customAllianceMinutes,
+      waterNukes: this.waterNukes,
+      doomsdayClock: this.doomsdayClock,
+      doomsdayClockSpeed: this.doomsdayClockSpeed,
+      overtime: this.overtime,
+      overtimeStartMinutes: this.overtimeStartMinutes,
+      spawnImmunity: this.spawnImmunity,
+      spawnImmunityDurationMinutes: this.spawnImmunityDurationMinutes,
+      playerLimit: this.playerLimit,
+      playerLimitValue: this.playerLimitValue,
+      startDelayValue: this.startDelayValue,
+      anonymizeNames: this.anonymizeNames,
+      whitelistEnabled: this.whitelistEnabled,
+      allowedPublicIds: this.allowedPublicIds,
+      hostCheatsEnabled: this.hostCheatsEnabled,
+      hostCheatInfiniteGold: this.hostCheatInfiniteGold,
+      hostCheatInfiniteTroops: this.hostCheatInfiniteTroops,
+      hostCheatGoldMultiplier: this.hostCheatGoldMultiplier,
+      hostCheatGoldMultiplierValue: this.hostCheatGoldMultiplierValue,
+      hostCheatStartingGold: this.hostCheatStartingGold,
+      hostCheatStartingGoldValue: this.hostCheatStartingGoldValue,
+    };
+  }
+
+  private async importPresetConfig(config: LobbyPresetConfig) {
+    this.useRandomMap = config.useRandomMap ?? false;
+    this.selectedMap = this.useRandomMap ? getRandomMapType() : config.gameMap;
+    this.compactMap = config.compactMap ?? false;
+    this.selectedDifficulty = config.difficulty;
+    this.gameMode = config.gameMode;
+    this.teamCount = config.teamCount;
+    this.bots = config.bots;
+    const isTeam = config.gameMode === GameMode.Team;
+    this.infiniteGold = config.infiniteGold ?? false;
+    this.donateGold = config.donateGold ?? isTeam;
+    this.infiniteTroops = config.infiniteTroops ?? false;
+    this.donateTroops = config.donateTroops ?? isTeam;
+    this.instantBuild = config.instantBuild ?? false;
+    this.randomSpawn = config.randomSpawn ?? false;
+    this.maxTimer = config.maxTimer ?? false;
+    this.maxTimerValue = config.maxTimerValue;
+    this.disabledUnits = config.disabledUnits ? [...config.disabledUnits] : [];
+    this.goldMultiplier = config.goldMultiplier ?? false;
+    this.goldMultiplierValue = config.goldMultiplierValue;
+    this.startingGold = config.startingGold ?? false;
+    this.startingGoldValue = config.startingGoldValue;
+    this.customAlliances = config.customAlliances ?? false;
+    this.customAllianceMinutes = config.customAllianceMinutes;
+    this.waterNukes = config.waterNukes ?? false;
+    this.doomsdayClock = config.doomsdayClock ?? false;
+    this.doomsdayClockSpeed = config.doomsdayClockSpeed ?? "normal";
+    this.overtime = config.overtime ?? false;
+    this.overtimeStartMinutes = config.overtimeStartMinutes;
+
+    if (config.spawnImmunity !== undefined) {
+      this.spawnImmunity = config.spawnImmunity;
+    }
+    if (config.spawnImmunityDurationMinutes !== undefined) {
+      this.spawnImmunityDurationMinutes = config.spawnImmunityDurationMinutes;
+    }
+    if (config.playerLimit !== undefined) {
+      this.playerLimit = config.playerLimit;
+      this.markPlayerLimitSettled();
+    }
+    if (config.playerLimitValue !== undefined) {
+      this.playerLimitValue = config.playerLimitValue;
+    }
+    if (config.startDelayValue !== undefined) {
+      this.startDelayValue = config.startDelayValue;
+    }
+    if (config.anonymizeNames !== undefined) {
+      this.anonymizeNames = config.anonymizeNames;
+    }
+    if (config.whitelistEnabled !== undefined) {
+      this.whitelistEnabled = config.whitelistEnabled;
+    }
+    if (config.allowedPublicIds !== undefined) {
+      this.allowedPublicIds = config.allowedPublicIds;
+    }
+    if (config.hostCheatsEnabled !== undefined) {
+      this.hostCheatsEnabled = config.hostCheatsEnabled;
+    }
+    if (config.hostCheatInfiniteGold !== undefined) {
+      this.hostCheatInfiniteGold = config.hostCheatInfiniteGold;
+    }
+    if (config.hostCheatInfiniteTroops !== undefined) {
+      this.hostCheatInfiniteTroops = config.hostCheatInfiniteTroops;
+    }
+    if (config.hostCheatGoldMultiplier !== undefined) {
+      this.hostCheatGoldMultiplier = config.hostCheatGoldMultiplier;
+    }
+    if (config.hostCheatGoldMultiplierValue !== undefined) {
+      this.hostCheatGoldMultiplierValue = config.hostCheatGoldMultiplierValue;
+    }
+    if (config.hostCheatStartingGold !== undefined) {
+      this.hostCheatStartingGold = config.hostCheatStartingGold;
+    }
+    if (config.hostCheatStartingGoldValue !== undefined) {
+      this.hostCheatStartingGoldValue = config.hostCheatStartingGoldValue;
+    }
+
+    await this.loadNationCount();
+    if (config.nations !== undefined) {
+      this.nations = nationsConfigToSlider(
+        config.nations,
+        this.defaultNationCount,
+      );
+    }
+    await this.putGameConfig();
+  }
+
+  private handlePresetSelect = (e: CustomEvent<string>) => {
+    this.selectedPresetName = e.detail;
+  };
+
+  private handlePresetLoad = async (e: CustomEvent<string>) => {
+    if (this.publiclyListed) return;
+    const name = e.detail;
+    const preset = this.lobbyPresets.find(
+      (p) => p.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (!preset) return;
+    await this.importPresetConfig(preset.config);
+    this.selectedPresetName = preset.name;
+    showToast(translateText("lobby_config.preset.loaded"), "green");
+  };
+
+  private handlePresetSave = (e: CustomEvent<string>) => {
+    const name = e.detail;
+    const config = this.exportPresetConfig();
+    const updated = saveLobbyPreset(name, config, this.userSettings);
+    if (!updated) {
+      showToast(translateText("lobby_config.preset.save_failed"), "red");
+      return;
+    }
+    this.lobbyPresets = updated;
+    const saved = updated.find(
+      (p) => p.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+    this.selectedPresetName = saved ? saved.name : name.trim();
+    showToast(translateText("lobby_config.preset.saved"), "green");
+  };
+
+  private handlePresetDelete = (e: CustomEvent<string>) => {
+    const name = e.detail;
+    const updated = deleteLobbyPreset(name, this.userSettings);
+    if (!updated) {
+      showToast(translateText("lobby_config.preset.delete_failed"), "red");
+      return;
+    }
+    this.lobbyPresets = updated;
+    if (this.selectedPresetName.toLowerCase() === name.toLowerCase()) {
+      this.selectedPresetName = "";
+    }
+    showToast(translateText("lobby_config.preset.deleted"), "green");
+  };
 
   private async putGameConfig() {
     const spawnImmunityTicks = this.spawnImmunityDurationMinutes

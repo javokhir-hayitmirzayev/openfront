@@ -17,6 +17,7 @@ import {
 import { maxHealthWithVeterancy } from "@openfront/engine-lib/game/Veterancy";
 import {
   snapshotType,
+  zFinite,
   zInt,
   zNum,
   zPlayerRef,
@@ -798,6 +799,19 @@ export class UnitImpl implements Unit {
     this.mg.addUpdate(this.toUpdate());
   }
 
+  placeAtLevel(level: number): void {
+    this._level = level;
+    this._missileTimerQueue = [];
+    if (this._type === UnitType.SAMLauncher) {
+      // No upgrade in progress: dynamicSamRange gives samRange(level).
+      this._samLauncherState = undefined;
+    }
+    // unitCount()/unitsOwned() are level-weighted and memoised on these versions
+    this.mg.bumpUnitsVersion();
+    this._owner._myUnitsVersion++;
+    this.mg.addUpdate(this.toUpdate());
+  }
+
   decreaseLevel(destroyer?: Player): void {
     this._level--;
     if ([UnitType.MissileSilo, UnitType.SAMLauncher].includes(this.type())) {
@@ -962,7 +976,7 @@ export const UnitSnapshot = snapshotType({
     targetUnit: zRef().nullable(),
     health: z.bigint(),
     transportShipState: z
-      .object({ isRetreating: z.boolean(), troops: zNum() })
+      .object({ isRetreating: z.boolean(), troops: zFinite() })
       .nullable(),
     warshipState: z
       .object({
@@ -989,7 +1003,7 @@ export const UnitSnapshot = snapshotType({
     lastSetSafeFromPirates: zInt(),
     underConstruction: z.boolean(),
     lastOwner: zPlayerRef().nullable(),
-    troops: zNum(),
+    troops: zFinite(),
     missileTimerQueue: z.array(zInt()),
     hasTrainStation: z.boolean(),
     level: zInt(),

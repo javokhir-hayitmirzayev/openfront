@@ -10,11 +10,12 @@ import {
   type SetVisibilityResult,
 } from "../Api";
 import { clearLocalSession, linkGoogle, sendMagicLink } from "../Auth";
-import { isDesktopShell } from "../DesktopShell";
+import { isSteamShell } from "../DesktopShell";
 import { gamePortal } from "../GamePortal";
 import { showInGameAlert } from "../InGameModal";
 import { refreshOwnHiddenLevelBadge } from "../OwnLevelBadge";
 import { steamSDK } from "../SteamSDK";
+import { UserSettings } from "../UserSettings";
 import { translateText } from "../Utils";
 import "./baseComponents/Button";
 import "./DeleteAccountDialog";
@@ -95,6 +96,7 @@ export class AccountSettingsPanel extends LitElement {
     return html`
       <div class="flex flex-col gap-6">
         ${this.renderMarketingCard()} ${this.renderPrivacyCard()}
+        ${this.renderStoreCard()}
         <identity-token-card></identity-token-card>
         ${this.renderDeleteAccountCard()}
       </div>
@@ -219,6 +221,39 @@ export class AccountSettingsPanel extends LitElement {
     `;
   }
 
+  // Store: in the Steam app only, players can turn the sale banners (sales and
+  // flash deals) off, on the home screen and in the store — and, with them,
+  // the end-of-game buy box (Promotions.ts). On = shown, like
+  // the Privacy rows. Not offered anywhere else, where banners always show.
+  private renderStoreCard(): TemplateResult | typeof nothing {
+    if (!isSteamShell()) return nothing;
+    return html`
+      <div
+        class="bg-white/5 rounded-xl border border-white/10 p-6"
+        data-store-settings
+      >
+        <div
+          class="text-xs text-white/40 uppercase tracking-widest font-bold mb-4"
+        >
+          ${translateText("account_modal.store_settings_title")}
+        </div>
+        ${this.renderPrivacySwitchRow(
+          translateText("account_modal.sale_banners_title"),
+          translateText("account_modal.sale_banners_desc"),
+          // Saved on this device (UserSettings), not on the account.
+          !new UserSettings().hideSaleBanners(),
+          false,
+          (shown) => this.setSaleBannersShown(shown),
+        )}
+      </div>
+    `;
+  }
+
+  private setSaleBannersShown(shown: boolean): void {
+    new UserSettings().setHideSaleBanners(!shown);
+    this.requestUpdate();
+  }
+
   // One Privacy row: title, description and the same role="switch" toggle as
   // the email-updates card. On = shown.
   private renderPrivacySwitchRow(
@@ -321,7 +356,7 @@ export class AccountSettingsPanel extends LitElement {
                 this.handleLinkGoogle,
                 // The shell sends the player to the website for this (see
                 // linkGoogle in Auth.ts); the caption has to say so.
-                isDesktopShell()
+                isSteamShell()
                   ? "account_modal.link_google_on_web"
                   : "account_modal.link_google",
               )

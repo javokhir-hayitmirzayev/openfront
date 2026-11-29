@@ -8,20 +8,24 @@ import {
   UnitType,
 } from "@openfront/engine-api/game/GameTypes";
 import type { SnapshotHeader } from "@openfront/engine-api/game/SnapshotHeader";
-import { TeamCountConfig } from "@openfront/engine-api/Schemas";
+import { MAX_BOTS, TeamCountConfig } from "@openfront/engine-api/Schemas";
 import { DoomsdayClockSpeed } from "@openfront/engine-lib/game/DoomsdayClock";
 import { UserMeResponse } from "@openfront/shared/ApiSchemas";
 import { assetUrl } from "@openfront/shared/AssetUrls";
-import { generateID } from "@openfront/shared/SharedUtil";
+import {
+  generateID,
+  generateSingleplayerGameID,
+} from "@openfront/shared/SharedUtil";
 import { PlayerCosmetics } from "@openfront/shared/WireSchemas";
 import { html, TemplateResult } from "lit";
 import { customElement, state } from "lit/decorators.js";
-import { translateText } from "../client/Utils";
+import { showToast, translateText } from "../client/Utils";
 import { responseHasLinkedIdentity } from "./AccountIdentity";
 import "./components/baseComponents/Button";
 import "./components/baseComponents/Modal";
 import { BaseModal } from "./components/BaseModal";
 import "./components/GameConfigSettings";
+import "./components/LobbyPresetControls";
 import { MEDAL_ORDER, medalIcon } from "./components/map/Medals";
 import {
   type LoadSavedGameDetail,
@@ -33,9 +37,26 @@ import { getPlayerCosmetics, prewarmCosmetics } from "./Cosmetics";
 import { gamePortal } from "./GamePortal";
 import { GameStartingModal } from "./GameStartingModal";
 import { showInGameAlert } from "./InGameModal";
+import {
+  deleteLobbyPreset,
+  LobbyPreset,
+  LobbyPresetConfig,
+  saveLobbyPreset,
+} from "./LobbyPresets";
 import { JoinLobbyEvent } from "./Main";
 import { fallbackPlayerName, ResolvedPlayerName } from "./PlayerName";
 import { downloadSavedGame } from "./SavedGamesApi";
+import {
+  type ScenarioBundle,
+  ScenarioBundleError,
+  useScenarioMap,
+} from "./scenario/ScenarioBundle";
+import {
+  scenarioPickerAllowed,
+  scenarioPlayErrorKey,
+} from "./scenario/ScenarioPicker";
+import "./scenario/ScenarioPickerPanel";
+import type { PlayScenarioDetail } from "./scenario/ScenarioPickerPanel";
 import { lastUserMeResponse } from "./UserMeBroadcast";
 import { UsernameInput } from "./UsernameInput";
 import { UserSettings } from "./UserSettings";
@@ -44,6 +65,7 @@ import {
   getNationsForCompactMap,
   getRandomMapType,
   getUpdatedDisabledUnits,
+  nationsConfigToSlider,
   parseBoundedFloatFromInput,
   parseBoundedIntegerFromInput,
   preventDisallowedKeys,
@@ -248,9 +270,14 @@ export class SinglePlayerModal extends BaseModal {
   private overlayAttempt: number = 0;
 
   private mapLoader = terrainMapFileLoader;
+  private userSettings = new UserSettings();
+
+  @state() private lobbyPresets: LobbyPreset[] = [];
+  @state() private selectedPresetName: string = "";
 
   connectedCallback() {
     super.connectedCallback();
+    this.lobbyPresets = this.userSettings.getLobbyPresets();
     document.addEventListener(
       "userMeResponse",
       this.handleUserMeResponse as EventListener,
@@ -355,31 +382,46 @@ export class SinglePlayerModal extends BaseModal {
   }
 
   protected renderHeaderSlot() {
+    const signedIn = responseHasLinkedIdentity(this.userMeResponse);
     return modalHeader({
       title: translateText("main.solo") || "Solo",
       onBack: () => this.close(),
       ariaLabel: translateText("common.back"),
-      rightContent: responseHasLinkedIdentity(this.userMeResponse)
-        ? html`<button
-              @click=${this.toggleAchievements}
-              class="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-all shrink-0 ${
-                this.showAchievements
-                  ? "bg-yellow-500/10 border-yellow-500/30 text-yellow-400"
-                  : "text-white/60"
-              }"
-            >
-              <img
-                src=${assetUrl("images/MedalIconWhite.svg")}
-                class="w-4 h-4 opacity-80 shrink-0"
-                style="${this.showAchievements ? "" : "filter: grayscale(1);"}"
-              />
-              <span
-                class="text-xs font-bold uppercase tracking-wider whitespace-nowrap"
-                >${translateText("single_modal.toggle_achievements")}</span
-              >
-            </button>
-            ${this.showAchievements ? this.renderMedalOverview() : null}`
-        : this.renderNotLoggedInBanner(),
+      rightContent: html`<div class="flex flex-wrap items-center gap-2">
+          <lobby-preset-controls
+            .presets=${this.lobbyPresets}
+            .selectedName=${this.selectedPresetName}
+            @preset-select=${this.handlePresetSelect}
+            @preset-load=${this.handlePresetLoad}
+            @preset-save=${this.handlePresetSave}
+            @preset-delete=${this.handlePresetDelete}
+          ></lobby-preset-controls>
+          ${
+            signedIn
+              ? html`<button
+                  @click=${this.toggleAchievements}
+                  class="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 transition-all shrink-0 ${
+                    this.showAchievements
+                      ? "bg-yellow-500/10 border-yellow-500/30 text-yellow-400"
+                      : "text-white/60"
+                  }"
+                >
+                  <img
+                    src=${assetUrl("images/MedalIconWhite.svg")}
+                    class="w-4 h-4 opacity-80 shrink-0"
+                    style="${
+                      this.showAchievements ? "" : "filter: grayscale(1);"
+                    }"
+                  />
+                  <span
+                    class="text-xs font-bold uppercase tracking-wider whitespace-nowrap"
+                    >${translateText("single_modal.toggle_achievements")}</span
+                  >
+                </button>`
+              : this.renderNotLoggedInBanner()
+          }
+        </div>
+        ${signedIn && this.showAchievements ? this.renderMedalOverview() : null}`,
     });
   }
 
@@ -526,6 +568,16 @@ export class SinglePlayerModal extends BaseModal {
             @open-shared-save=${(e: CustomEvent<string>) =>
               (this.sharedSaveId = e.detail)}
           ></saved-games-panel>
+          ${
+            scenarioPickerAllowed(this.userMeResponse)
+              ? html`<scenario-picker-panel
+                  class="block mb-6"
+                  .signedIn=${responseHasLinkedIdentity(this.userMeResponse)}
+                  .busy=${this.starting}
+                  @play-scenario=${this.handlePlayScenario}
+                ></scenario-picker-panel>`
+              : null
+          }
           <game-config-settings
             class="block"
             .sectionGapClass=${"space-y-6"}
@@ -547,7 +599,6 @@ export class SinglePlayerModal extends BaseModal {
                 selected: this.teamCount,
               },
               options: {
-                titleKey: "game_settings.options",
                 bots: {
                   value: this.bots,
                   labelKey: "game_settings.bots",
@@ -613,7 +664,9 @@ export class SinglePlayerModal extends BaseModal {
         </div>
 
         <!-- Footer Action -->
-        <div class="p-6 border-t border-white/10 bg-black/20 shrink-0">
+        <div
+          class="p-6 compact:py-3 border-t border-white/10 bg-black/20 shrink-0"
+        >
           ${
             responseHasLinkedIdentity(this.userMeResponse) &&
             this.hasOptionsChanged()
@@ -685,6 +738,8 @@ export class SinglePlayerModal extends BaseModal {
       }
     }
     this.sharedSaveId = null;
+    // Drops a downloaded scenario bundle, which can be large.
+    this.querySelector("scenario-picker-panel")?.reset();
     this.resetOptions();
   }
 
@@ -698,7 +753,7 @@ export class SinglePlayerModal extends BaseModal {
     void prewarmCosmetics();
     if (this.starting) return;
     await this.launch(async ({ resolvedName, cosmetics }, usernameInput) => {
-      const gameID = generateID();
+      const gameID = generateSingleplayerGameID();
       return {
         gameID,
         gameStartInfo: {
@@ -763,6 +818,7 @@ export class SinglePlayerModal extends BaseModal {
     // the modal must always give the player a live Start button back, whatever
     // left the previous attempt in flight.
     this.starting = false;
+    this.selectedPresetName = "";
     this.selectedMap = DEFAULT_OPTIONS.selectedMap;
     this.selectedDifficulty = DEFAULT_OPTIONS.selectedDifficulty;
     this.gameMode = DEFAULT_OPTIONS.gameMode;
@@ -793,6 +849,7 @@ export class SinglePlayerModal extends BaseModal {
   }
 
   protected onOpen(args?: Record<string, unknown>): void {
+    this.lobbyPresets = this.userSettings.getLobbyPresets();
     const save = args?.save;
     this.sharedSaveId = typeof save === "string" ? savedGameIdFrom(save) : null;
     // Saves made since the list last loaded (a game played in between).
@@ -806,6 +863,118 @@ export class SinglePlayerModal extends BaseModal {
     // attempt. Remembering an unreachable backend is OPE-403.
     void prewarmCosmetics();
   }
+
+  private exportPresetConfig(): LobbyPresetConfig {
+    return {
+      gameMap: this.selectedMap,
+      useRandomMap: this.useRandomMap,
+      compactMap: this.compactMap,
+      difficulty: this.selectedDifficulty,
+      gameMode: this.gameMode,
+      teamCount: this.teamCount,
+      bots: this.bots,
+      nations: sliderToNationsConfig(this.nations, this.defaultNationCount),
+      infiniteGold: this.infiniteGold,
+      infiniteTroops: this.infiniteTroops,
+      instantBuild: this.instantBuild,
+      randomSpawn: this.randomSpawn,
+      maxTimer: this.maxTimer,
+      maxTimerValue: this.maxTimerValue,
+      disabledUnits: [...this.disabledUnits],
+      goldMultiplier: this.goldMultiplier,
+      goldMultiplierValue: this.goldMultiplierValue,
+      startingGold: this.startingGold,
+      startingGoldValue: this.startingGoldValue,
+      customAlliances: this.customAlliances,
+      customAllianceMinutes: this.customAllianceMinutes,
+      waterNukes: this.waterNukes,
+      doomsdayClock: this.doomsdayClock,
+      doomsdayClockSpeed: this.doomsdayClockSpeed,
+      overtime: this.overtime,
+      overtimeStartMinutes: this.overtimeStartMinutes,
+    };
+  }
+
+  private async importPresetConfig(config: LobbyPresetConfig) {
+    this.useRandomMap = config.useRandomMap ?? false;
+    this.selectedMap = this.useRandomMap ? getRandomMapType() : config.gameMap;
+    this.compactMap = config.compactMap ?? false;
+    this.selectedDifficulty = config.difficulty;
+    this.gameMode = config.gameMode;
+    this.teamCount = config.teamCount;
+    this.bots = config.bots;
+    this.infiniteGold = config.infiniteGold ?? false;
+    this.infiniteTroops = config.infiniteTroops ?? false;
+    this.instantBuild = config.instantBuild ?? false;
+    this.randomSpawn = config.randomSpawn ?? false;
+    this.maxTimer = config.maxTimer ?? false;
+    this.maxTimerValue = config.maxTimerValue;
+    this.disabledUnits = config.disabledUnits ? [...config.disabledUnits] : [];
+    this.goldMultiplier = config.goldMultiplier ?? false;
+    this.goldMultiplierValue = config.goldMultiplierValue;
+    this.startingGold = config.startingGold ?? false;
+    this.startingGoldValue = config.startingGoldValue;
+    this.customAlliances = config.customAlliances ?? false;
+    this.customAllianceMinutes = config.customAllianceMinutes;
+    this.waterNukes = config.waterNukes ?? false;
+    this.doomsdayClock = config.doomsdayClock ?? false;
+    this.doomsdayClockSpeed = config.doomsdayClockSpeed ?? "normal";
+    this.overtime = config.overtime ?? false;
+    this.overtimeStartMinutes = config.overtimeStartMinutes;
+
+    await this.loadNationCount();
+    if (config.nations !== undefined) {
+      this.nations = nationsConfigToSlider(
+        config.nations,
+        this.defaultNationCount,
+      );
+    }
+  }
+
+  private handlePresetSelect = (e: CustomEvent<string>) => {
+    this.selectedPresetName = e.detail;
+  };
+
+  private handlePresetLoad = async (e: CustomEvent<string>) => {
+    const name = e.detail;
+    const preset = this.lobbyPresets.find(
+      (p) => p.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (!preset) return;
+    await this.importPresetConfig(preset.config);
+    this.selectedPresetName = preset.name;
+    showToast(translateText("lobby_config.preset.loaded"), "green");
+  };
+
+  private handlePresetSave = (e: CustomEvent<string>) => {
+    const name = e.detail;
+    const config = this.exportPresetConfig();
+    const updated = saveLobbyPreset(name, config, this.userSettings);
+    if (!updated) {
+      showToast(translateText("lobby_config.preset.save_failed"), "red");
+      return;
+    }
+    this.lobbyPresets = updated;
+    const saved = updated.find(
+      (p) => p.name.toLowerCase() === name.trim().toLowerCase(),
+    );
+    this.selectedPresetName = saved ? saved.name : name.trim();
+    showToast(translateText("lobby_config.preset.saved"), "green");
+  };
+
+  private handlePresetDelete = (e: CustomEvent<string>) => {
+    const name = e.detail;
+    const updated = deleteLobbyPreset(name, this.userSettings);
+    if (!updated) {
+      showToast(translateText("lobby_config.preset.delete_failed"), "red");
+      return;
+    }
+    this.lobbyPresets = updated;
+    if (this.selectedPresetName.toLowerCase() === name.toLowerCase()) {
+      this.selectedPresetName = "";
+    }
+    showToast(translateText("lobby_config.preset.deleted"), "green");
+  };
 
   private handleSelectRandomMap() {
     this.useRandomMap = true;
@@ -909,7 +1078,7 @@ export class SinglePlayerModal extends BaseModal {
   private handleBotsChange = (e: Event) => {
     const customEvent = e as CustomEvent<{ value: number }>;
     const value = customEvent.detail.value;
-    if (isNaN(value) || value < 0 || value > 400) {
+    if (isNaN(value) || value < 0 || value > MAX_BOTS) {
       return;
     }
     this.bots = value;
@@ -1170,7 +1339,7 @@ export class SinglePlayerModal extends BaseModal {
         `Starting single player game with map: ${GameMapType[this.selectedMap as keyof typeof GameMapType]}${this.useRandomMap ? " (Randomly selected)" : ""}`,
       );
       const clientID = generateID();
-      const gameID = generateID();
+      const gameID = generateSingleplayerGameID();
       return {
         gameID: gameID,
         gameStartInfo: {
@@ -1286,7 +1455,7 @@ export class SinglePlayerModal extends BaseModal {
           `Resuming saved game ${id} on ${header.gameConfig.gameMap} at tick ${header.tick}`,
         );
         // A fresh id: a shared save is played by many, each its own game.
-        const gameID = generateID();
+        const gameID = generateSingleplayerGameID();
         return {
           gameID,
           gameStartInfo: {
@@ -1322,17 +1491,63 @@ export class SinglePlayerModal extends BaseModal {
     }
   }
 
+  private handlePlayScenario = (e: Event) => {
+    const { bundle, nationID } = (e as CustomEvent<PlayScenarioDetail>).detail;
+    void this.startScenario(bundle, nationID);
+  };
+
+  /**
+   * Plays a published scenario as one of its nations, from the bundle the
+   * picker downloaded and checked. Like a saved game, it starts from a
+   * snapshot, so it is not archived and awards nothing.
+   */
+  private async startScenario(bundle: ScenarioBundle, nationID: string) {
+    if (this.starting) return;
+    // launch() takes the next attempt; one started after it retires this one.
+    const attempt = this.startAttempt + 1;
+    try {
+      await this.launch(
+        async ({ resolvedName, cosmetics }, usernameInput) => {
+          // It reads the snapshot on a worker (this page can't load the
+          // engine).
+          const { scenarioBundleGameStart } =
+            await import("./scenario/ScenarioStart");
+          return scenarioBundleGameStart(bundle, nationID, {
+            username: resolvedName.name,
+            clanTag: usernameInput?.getClanTag() ?? null,
+            cosmetics,
+          });
+        },
+        () => useScenarioMap(bundle),
+      );
+    } catch (err) {
+      console.error("Failed to start the scenario", err);
+      // A start retired while it downloaded or read the bundle isn't the
+      // player's to hear about.
+      if (attempt !== this.startAttempt) return;
+      await showInGameAlert(
+        translateText(
+          err instanceof ScenarioBundleError
+            ? scenarioPlayErrorKey(err.problem)
+            : "scenario_picker.error.start_failed",
+        ),
+      );
+    }
+  }
+
   /**
    * What every solo start shares: the busy button, the starting overlay, the
    * player's name and cosmetics, the midgame ad and the join-lobby dispatch.
    * `build` makes the event once the name and cosmetics are known, before
    * the ad; throwing from it abandons the start (and reaches the caller).
+   * `beforeDispatch` runs only for the attempt that dispatches.
    */
   private async launch(
     build: (
       prepared: StartPreparation,
       usernameInput: UsernameInput | null,
     ) => Promise<JoinLobbyEvent>,
+    beforeDispatch?: () => void,
   ): Promise<void> {
     // Everything past this point awaits something, some of it network-bound.
     // Hold the button in its busy state until join-lobby is away so the wait
@@ -1388,11 +1603,16 @@ export class SinglePlayerModal extends BaseModal {
       // The ad is long enough that the modal can be closed while it runs.
       if (attempt !== this.startAttempt) return;
 
+      // Global state the start installs (a scenario's map) goes in here,
+      // past the last check, so a retired attempt can't replace the live
+      // one's.
+      beforeDispatch?.();
       this.dispatchEvent(
         new CustomEvent("join-lobby", {
           detail,
           bubbles: true,
           composed: true,
+          cancelable: true,
         }),
       );
       // The overlay is the join pipeline's now — GameRenderer or Main's

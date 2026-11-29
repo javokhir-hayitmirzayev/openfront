@@ -238,7 +238,7 @@ export class NukeExecution implements Execution {
       game: this.mg,
       targetTile: this.dst,
       magnitude,
-      threshold: this.mg.config().nukeAllianceBreakThreshold(),
+      threshold: this.mg.config().nukeAllianceBreakThreshold(this.nuke.type()),
     });
 
     // Automatically reject incoming alliance requests.
@@ -412,6 +412,16 @@ export class NukeExecution implements Execution {
     }
     const owner = this.mg.owner(this.dst);
     return owner.isPlayer() && this.player.isFriendly(owner);
+  }
+
+  /** The bomb this launch will spawn on its first tick, until it does. */
+  public pendingBomb(): {
+    owner: Player;
+    tile: TileRef;
+    type: NukeType;
+  } | null {
+    if (!this.active || this.nuke !== null) return null;
+    return { owner: this.player, tile: this.dst, type: this.nukeType };
   }
 
   /**

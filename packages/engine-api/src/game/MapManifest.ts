@@ -23,7 +23,7 @@ const specialModifierKeys = [
 ] as const;
 
 // Fails to compile when this list and the generated SpecialModifierKey
-// union (map-generator/codegen.go) stop matching in either direction.
+// union (scripts/gen-maps/codegen.ts) stop matching in either direction.
 type ListedModifierKey = (typeof specialModifierKeys)[number];
 const modifierKeysMatchCodegen: [
   Exclude<SpecialModifierKey, ListedModifierKey>,
@@ -192,7 +192,7 @@ const mapPickerShape = {
       lon: z.number().min(-180).max(180),
     })
     .optional()
-    .describe("Where the map lies on Earth, for the map picker's Earth view."),
+    .describe("Where the map lies on Earth, for the map picker's Atlas tab."),
 };
 
 const featuredRankRule = [

@@ -4,7 +4,7 @@
   "layers": [
     {
       "alpha": 0.7,
-      "id": "brland",
+      "id": "brainland",
       "nukeable": true,
       "placement": "land"
     }
@@ -116,7 +116,7 @@
     },
     {
       "coordinates": [1830, 500],
-      "name": "Weight \u0026 Texture"
+      "name": "Weight & Texture"
     },
     {
       "coordinates": [2140, 790],
@@ -199,7 +199,6 @@
       "name": "Brain Stem"
     }
   ],
-  "special_team_count": 27,
   "themes": ["space", "war"],
   "translation_key": "map.brainrot"
 }
