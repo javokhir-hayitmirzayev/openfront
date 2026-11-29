@@ -91,7 +91,6 @@ export class HostLobbyModal extends BaseModal {
   @state() private startDelayValue: number | undefined = 3;
   @state() private instantBuild: boolean = false;
   @state() private boatSwarm: boolean = false;
-  @state() private nukeSwarm: boolean = false;
   @state() private randomSpawn: boolean = false;
   @state() private compactMap: boolean = false;
   @state() private goldMultiplier: boolean = false;
@@ -719,10 +718,6 @@ export class HostLobbyModal extends BaseModal {
                     checked: this.boatSwarm,
                   },
                   {
-                    labelKey: "game_settings.nuke_swarm",
-                    checked: this.nukeSwarm,
-                  },
-                  {
                     labelKey: "game_settings.random_spawn",
                     checked: this.randomSpawn,
                   },
@@ -1091,7 +1086,6 @@ export class HostLobbyModal extends BaseModal {
     this.startDelayValue = 3;
     this.instantBuild = false;
     this.boatSwarm = false;
-    this.nukeSwarm = false;
     this.randomSpawn = false;
     this.compactMap = false;
     this.useRandomMap = false;
@@ -1193,10 +1187,6 @@ export class HostLobbyModal extends BaseModal {
         break;
       case "game_settings.boat_swarm":
         this.handleBoatSwarmChange(checked);
-        break;
-      case "game_settings.nuke_swarm":
-        this.nukeSwarm = checked;
-        void this.putGameConfig();
         break;
       case "game_settings.random_spawn":
         this.handleRandomSpawnChange(checked);
@@ -1757,7 +1747,6 @@ export class HostLobbyModal extends BaseModal {
             donateTroops: this.donateTroops,
             instantBuild: this.instantBuild,
             boatSwarm: this.boatSwarm,
-            nukeSwarm: this.nukeSwarm,
             randomSpawn: this.randomSpawn,
             gameMode: this.gameMode,
             disabledUnits: this.disabledUnits,

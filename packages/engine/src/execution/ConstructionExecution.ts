@@ -1,9 +1,5 @@
 import { TileRef } from "@openfront/engine-api/game/GameMap";
-import {
-  PlayerType,
-  Tick,
-  UnitType,
-} from "@openfront/engine-api/game/GameTypes";
+import { Tick, UnitType } from "@openfront/engine-api/game/GameTypes";
 import {
   zInt,
   zPlayerRef,
@@ -24,7 +20,6 @@ import { FactoryExecution } from "./FactoryExecution";
 import { MirvExecution } from "./MIRVExecution";
 import { MissileSiloExecution } from "./MissileSiloExecution";
 import { NukeExecution } from "./NukeExecution";
-import { NukeSwarmExecution } from "./NukeSwarmExecution";
 import { PortExecution } from "./PortExecution";
 import { SAMLauncherExecution } from "./SAMLauncherExecution";
 import { WarshipExecution } from "./WarshipExecution";
@@ -125,23 +120,6 @@ export class ConstructionExecution implements Execution {
       case UnitType.AtomBomb:
       case UnitType.HydrogenBomb: {
         const count = this.amount ?? 1;
-        // Local fork: Nuke Swarm lobby setting, human players only.
-        if (
-          count > 1 &&
-          this.mg.config().nukeSwarm() &&
-          player.type() === PlayerType.Human
-        ) {
-          this.mg.addExecution(
-            new NukeSwarmExecution(
-              this.constructionType,
-              player,
-              this.tile,
-              count,
-              this.rocketDirectionUp,
-            ),
-          );
-          break;
-        }
         for (let i = 0; i < count; i++) {
           // NukeExecution staggers same-tick launches per silo itself.
           this.mg.addExecution(
