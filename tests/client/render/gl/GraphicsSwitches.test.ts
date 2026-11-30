@@ -587,7 +587,9 @@ describe("Graphics Switches: Show trains, Show railroads, Bomb effects", () => {
     });
 
     it("when bomb effects switch is OFF -> falloutBloom and falloutLight are disabled in RenderOverrides", () => {
+      // Fallout is off by default now, so start from fallout on.
       const settings = createRenderSettings();
+      applyGraphicsOverrides(settings, { passEnabled: { fallout: true } });
       expect(settings.passEnabled.falloutBloom).toBe(true);
       expect(settings.passEnabled.falloutLight).toBe(true);
 

@@ -5,6 +5,29 @@
     "overrides": {}
   },
   {
+    "nameKey": "graphics_setting.preset_high_quality",
+    "descKey": "graphics_setting.preset_high_quality_desc",
+    "overrides": {
+      "renderScale": "auto",
+      "targetFps": "unlimited",
+      "reduceHudBlur": false,
+      "passEnabled": {
+        "fallout": true,
+        "fx": true,
+        "territoryPatterns": true,
+        "trains": true,
+        "railroads": true,
+        "bombEffects": true
+      },
+      "smallPlayerGlow": {
+        "strength": 0.35
+      },
+      "railroad": {
+        "railMinZoom": 3
+      }
+    }
+  },
+  {
     "nameKey": "graphics_setting.preset_performance",
     "descKey": "graphics_setting.preset_performance_desc",
     "overrides": {

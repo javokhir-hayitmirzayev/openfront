@@ -37,7 +37,7 @@ import { clearSavedLooks } from "./components/card/SavedLooks";
 import { MapLayerController } from "./controllers/MapLayerController";
 import { cancelPendingResume, setGameInProgress } from "./Cosmetics";
 import { isDesktopShell } from "./DesktopShell";
-import { applyDisplayPrefs } from "./DisplayPrefs";
+import { applyDisplayPrefs, DEFAULT_TARGET_FPS } from "./DisplayPrefs";
 import { GameHealth } from "./GameHealth";
 import { GameMetrics } from "./GameMetrics";
 import { createRenderer, GameRenderer } from "./hud/GameRenderer";
@@ -870,7 +870,8 @@ async function createClientGame(
 
   // Main.ts creates the mixer on page load; fall back for entry points that
   // start a game without it (tests, embedded shells).
-  let cachedTargetFps = userSettings.graphicsOverrides().targetFps;
+  let cachedTargetFps =
+    userSettings.graphicsOverrides().targetFps ?? DEFAULT_TARGET_FPS;
   const soundManager = new SoundManager(
     eventBus,
     audioMixer() ?? initAudioMixer(userSettings),
@@ -947,7 +948,8 @@ async function createClientGame(
       });
     let cosmeticVisibility = cosmeticVisibilityKey();
     const onGraphicsChanged = (): void => {
-      cachedTargetFps = userSettings.graphicsOverrides().targetFps;
+      cachedTargetFps =
+        userSettings.graphicsOverrides().targetFps ?? DEFAULT_TARGET_FPS;
       applyDisplayPrefs(userSettings.graphicsOverrides());
       regenerateRenderSettings();
       view.resize();

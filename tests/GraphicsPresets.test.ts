@@ -81,6 +81,49 @@ describe("built-in graphics presets", () => {
     expect(def!.overrides.passEnabled?.railroads).toBeUndefined();
     expect(def!.overrides.passEnabled?.bombEffects).toBeUndefined();
   });
+
+  it("no saved settings gives the light look; High quality restores the old full look", () => {
+    const light = createRenderSettings();
+    applyGraphicsOverrides(light, {});
+    expect(light.passEnabled).toMatchObject({
+      fx: false,
+      falloutBloom: false,
+      falloutLight: false,
+      territoryPatterns: false,
+      trains: false,
+      railroads: false,
+      bombEffects: false,
+    });
+    expect(light.smallPlayerGlow.strength).toBe(0);
+    expect(light.railroad.railMinZoom).toBe(5);
+
+    const hq = builtinPresets.find(
+      (p) => p.nameKey === "graphics_setting.preset_high_quality",
+    );
+    expect(hq).toBeDefined();
+    expect(hq!.overrides).toMatchObject({
+      renderScale: "auto",
+      targetFps: "unlimited",
+      reduceHudBlur: false,
+    });
+    const full = createRenderSettings();
+    applyGraphicsOverrides(
+      full,
+      GraphicsOverridesSchema.parse(hq!.overrides),
+    );
+    // The values every player had before the light defaults.
+    expect(full.passEnabled).toMatchObject({
+      fx: true,
+      falloutBloom: true,
+      falloutLight: true,
+      territoryPatterns: true,
+      trains: true,
+      railroads: true,
+      bombEffects: true,
+    });
+    expect(full.smallPlayerGlow.strength).toBe(0.35);
+    expect(full.railroad.railMinZoom).toBe(3);
+  });
 });
 
 describe("legacy colorblind flag", () => {

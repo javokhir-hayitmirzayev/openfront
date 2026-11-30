@@ -5,19 +5,19 @@
     "borderCompute": true,
     "borderStamp": true,
     "trail": true,
-    "territoryPatterns": true,
+    "territoryPatterns": false,
     "structure": true,
     "unit": true,
     "name": true,
-    "falloutBloom": true,
-    "falloutLight": true,
+    "falloutBloom": false,
+    "falloutLight": false,
     "railroad": true,
-    "fx": true,
+    "fx": false,
     "bar": true,
     "nameDebug": false,
-    "trains": true,
-    "railroads": true,
-    "bombEffects": true
+    "trains": false,
+    "railroads": false,
+    "bombEffects": false
   },
   "terrain": {
     "backgroundColor": "#3c3c3c",
@@ -118,7 +118,7 @@
     "enemyB": 0
   },
   "railroad": {
-    "railMinZoom": 3,
+    "railMinZoom": 5,
     "railFadeRange": 2,
     "railDetailZoom": 6,
     "railAlpha": 1,
@@ -355,7 +355,7 @@
     "color": [1.0, 0.12, 0.1],
     "alpha": 0.9,
     "pulseSpeed": 0.003,
-    "strength": 0.35
+    "strength": 0
   },
   "altView": {
     "gridFontSize": 24,

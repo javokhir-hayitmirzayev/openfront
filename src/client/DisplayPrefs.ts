@@ -80,6 +80,15 @@ export function updateHudBlur(reduceHudBlur?: boolean): void {
  * preview renderers cannot clobber global display state.
  */
 export function applyDisplayPrefs(overrides: GraphicsOverrides): void {
-  setDprCap(overrides.renderScale ?? "auto");
-  updateHudBlur(overrides.reduceHudBlur);
+  setDprCap(overrides.renderScale ?? DEFAULT_RENDER_SCALE);
+  updateHudBlur(overrides.reduceHudBlur ?? DEFAULT_REDUCE_HUD_BLUR);
 }
+
+/**
+ * What a player with no saved graphics settings gets. The light look is the
+ * default so low-end laptops don't lag; the "High quality" preset restores
+ * "auto" / "unlimited" / blur.
+ */
+export const DEFAULT_RENDER_SCALE = 1;
+export const DEFAULT_TARGET_FPS = 30;
+export const DEFAULT_REDUCE_HUD_BLUR = true;

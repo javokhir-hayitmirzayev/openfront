@@ -1,6 +1,11 @@
 import type { MapLayer } from "@openfront/engine-api/game/MapFiles";
 import { html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import {
+  DEFAULT_REDUCE_HUD_BLUR,
+  DEFAULT_RENDER_SCALE,
+  DEFAULT_TARGET_FPS,
+} from "../DisplayPrefs";
 import { migrateLegacyGraphicsSettings } from "../GraphicsPresets";
 import { isLayerVisible, layerAlpha } from "../MapLayerSettings";
 import { type GraphicsOverrides } from "../render/gl";
@@ -413,7 +418,7 @@ export class GraphicsAdvancedSettings extends LitElement {
 
   private currentRenderScale(): string {
     const scale = this.userSettings.graphicsOverrides().renderScale;
-    return scale !== undefined ? String(scale) : "auto";
+    return String(scale ?? DEFAULT_RENDER_SCALE);
   }
 
   private onRenderScaleChange(event: CustomEvent<{ value: string | number }>) {
@@ -428,7 +433,7 @@ export class GraphicsAdvancedSettings extends LitElement {
 
   private currentTargetFps(): string {
     const fps = this.userSettings.graphicsOverrides().targetFps;
-    return fps !== undefined ? String(fps) : "unlimited";
+    return String(fps ?? DEFAULT_TARGET_FPS);
   }
 
   private onTargetFpsChange(event: CustomEvent<{ value: string | number }>) {
@@ -442,7 +447,10 @@ export class GraphicsAdvancedSettings extends LitElement {
   }
 
   private currentReduceHudBlur(): boolean {
-    return this.userSettings.graphicsOverrides().reduceHudBlur ?? false;
+    return (
+      this.userSettings.graphicsOverrides().reduceHudBlur ??
+      DEFAULT_REDUCE_HUD_BLUR
+    );
   }
 
   private onToggleReduceHudBlur(event: CustomEvent<{ checked: boolean }>) {
