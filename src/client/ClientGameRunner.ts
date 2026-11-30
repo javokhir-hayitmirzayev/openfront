@@ -927,6 +927,10 @@ async function createClientGame(
       // Terrain is baked into a GPU texture rather than read per-frame, so a
       // terrain-color override (e.g. ocean) needs an explicit texture rebuild.
       view.rebuildTerrain();
+      if (view.getSettings().passEnabled.railroad) {
+        view.uploadRailroadState(gameView.frameData().railroadState);
+      }
+      view.refreshUnits();
       // A graphics override can switch the active theme (e.g. colorblind mode),
       // so re-theme existing players and re-upload the palette to recolor their
       // territory fills/borders live.

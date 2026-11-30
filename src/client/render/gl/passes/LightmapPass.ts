@@ -165,7 +165,10 @@ export class LightmapPass {
     this.pointLightPass.draw(cameraMatrix);
 
     // --- 2. Fallout light → extract at tile res, composite into FBO A (additive) ---
-    if (this.settings.passEnabled.falloutLight) {
+    if (
+      this.settings.passEnabled.falloutLight &&
+      this.settings.passEnabled.bombEffects
+    ) {
       this.falloutLightPass.draw(cameraMatrix, this.lightFboA, lw, lh, tick);
     }
 

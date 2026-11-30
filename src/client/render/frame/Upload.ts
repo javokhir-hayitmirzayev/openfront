@@ -34,6 +34,7 @@ export interface FrameUploadTarget {
     hasTrails?: boolean,
   ): void;
   updateSpiralRibbons(ribbons: readonly SpiralRibbon[]): void;
+  readonly railroadsEnabled?: boolean;
   uploadRailroadState(data: Uint8Array): void;
   applyRailroadDust(tileRefs: number[]): void;
   updateUnits(units: ReadonlyMap<number, UnitState>, gameTick: number): void;
@@ -92,7 +93,7 @@ export function uploadFrameData(
   view.updateSpiralRibbons(frame.spiralRibbons);
 
   // --- Railroads ---
-  if (frame.railroadDirty) {
+  if (frame.railroadDirty && view.railroadsEnabled !== false) {
     view.uploadRailroadState(frame.railroadState);
     if (frame.revealedRailTiles.length > 0) {
       view.applyRailroadDust(frame.revealedRailTiles);

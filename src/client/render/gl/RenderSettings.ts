@@ -62,6 +62,9 @@ export interface RenderSettings {
     fx: boolean;
     bar: boolean;
     nameDebug: boolean;
+    trains: boolean;
+    railroads: boolean;
+    bombEffects: boolean;
   };
   terrain: {
     /**

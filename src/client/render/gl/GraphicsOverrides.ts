@@ -97,6 +97,9 @@ export const GraphicsOverridesSchema = z
         // light emission in day/night mode. Disable to improve performance.
         fallout: z.boolean(),
         territoryPatterns: z.boolean(),
+        trains: z.boolean(),
+        railroads: z.boolean(),
+        bombEffects: z.boolean(),
       })
       .partial(),
     terrain: z

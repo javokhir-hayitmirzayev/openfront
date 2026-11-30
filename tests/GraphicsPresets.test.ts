@@ -63,6 +63,24 @@ describe("built-in graphics presets", () => {
     // The palette swap rides on the palette enum.
     expect(settings.theme).toEqual(createThemeSettings("colorblind"));
   });
+
+  it("Performance preset contains trains, railroads, and bombEffects set false; Default preset has none of them", () => {
+    const perf = builtinPresets.find(
+      (p) => p.nameKey === "graphics_setting.preset_performance",
+    );
+    expect(perf).toBeDefined();
+    expect(perf!.overrides.passEnabled?.trains).toBe(false);
+    expect(perf!.overrides.passEnabled?.railroads).toBe(false);
+    expect(perf!.overrides.passEnabled?.bombEffects).toBe(false);
+
+    const def = builtinPresets.find(
+      (p) => p.nameKey === "graphics_setting.preset_default",
+    );
+    expect(def).toBeDefined();
+    expect(def!.overrides.passEnabled?.trains).toBeUndefined();
+    expect(def!.overrides.passEnabled?.railroads).toBeUndefined();
+    expect(def!.overrides.passEnabled?.bombEffects).toBeUndefined();
+  });
 });
 
 describe("legacy colorblind flag", () => {

@@ -45,6 +45,11 @@ export class MapRenderer {
   private layerVisibility = new Map<string, boolean>();
   private layerAlpha = new Map<string, number>();
   private layerDestroyedMasks = new Map<string, Uint8Array>();
+  private lastRailroadState: Uint8Array | null = null;
+
+  get railroadsEnabled(): boolean {
+    return this.settings.passEnabled.railroad;
+  }
 
   /**
    * Called after a lost WebGL context is restored and the renderer has been
@@ -253,7 +258,12 @@ export class MapRenderer {
     this.renderer?.setPlayerSpawn(smallID, x, y);
   }
   uploadRailroadState(data: Uint8Array): void {
+    this.lastRailroadState = data;
+    if (!this.settings.passEnabled.railroad) return;
     this.renderer?.uploadRailroadState(data);
+  }
+  refreshUnits(): void {
+    this.renderer?.refreshUnits();
   }
   updateUnits(units: Map<number, UnitState>, gameTick: number): void {
     this.renderer?.updateUnits(units, gameTick);

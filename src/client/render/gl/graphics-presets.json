@@ -17,7 +17,10 @@
       "passEnabled": {
         "fallout": false,
         "fx": false,
-        "territoryPatterns": false
+        "territoryPatterns": false,
+        "trains": false,
+        "railroads": false,
+        "bombEffects": false
       },
       "smallPlayerGlow": {
         "strength": 0

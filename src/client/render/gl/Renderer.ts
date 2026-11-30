@@ -190,6 +190,9 @@ export class GPURenderer {
 
   // Last-uploaded unit/structure maps (selection box + bar pass inputs)
   private lastUnits: Map<number, UnitState> = new Map();
+  private lastGameTick = 0;
+  private lastRailroadState: Uint8Array | null = null;
+  private railroadsDisabledLastFrame = false;
   // True when unit ticks arrived while lights were off and were not packed.
   private lightsStale = true;
   private lastStructures: Map<number, UnitState> = new Map();
@@ -919,11 +922,18 @@ export class GPURenderer {
   }
 
   uploadRailroadState(data: Uint8Array): void {
+    this.lastRailroadState = data;
+    if (!this.settings.passEnabled.railroad) return;
     this.railroadPass.uploadRailroadState(data);
+  }
+
+  refreshUnits(): void {
+    this.unitPass.updateUnits(this.lastUnits, this.lastGameTick);
   }
 
   updateUnits(units: Map<number, UnitState>, gameTick: number): void {
     this.lastUnits = units;
+    this.lastGameTick = gameTick;
     this.frameTick++;
     this.unitPass.setFrameTick(this.frameTick);
     this.unitPass.updateUnits(units, gameTick);
@@ -1376,9 +1386,20 @@ export class GPURenderer {
 
     this.spawnOverlayPass.draw(cam);
     if (pe.borderStamp) this.borderStampPass.draw(cam);
-    if (pe.railroad) this.railroadPass.draw(cam, zoom);
+    if (pe.railroad) {
+      if (this.railroadsDisabledLastFrame) {
+        if (this.lastRailroadState !== null) {
+          this.railroadPass.uploadRailroadState(this.lastRailroadState);
+        }
+        this.railroadsDisabledLastFrame = false;
+      }
+      this.railroadPass.draw(cam, zoom);
+    } else {
+      this.railroadsDisabledLastFrame = true;
+    }
     if (pe.unit) this.unitPass.drawGround(cam);
-    if (pe.falloutBloom) this.bloomPass.draw(cam, this.frameTick);
+    if (pe.falloutBloom && pe.bombEffects)
+      this.bloomPass.draw(cam, this.frameTick);
     this.samRadiusPass.draw(cam);
     this.rangeCirclePass.draw(cam);
     this.nukeTrajectoryPass.draw(cam);
@@ -1395,7 +1416,7 @@ export class GPURenderer {
     if (pe.trail) this.trailPass.draw(cam);
     // Spiral vortexes sit above the plain trails, below the missiles that
     // trail them. Skipped in alt view — the strategic overlay stays effects-free.
-    if (!this.altView) this.spiralRibbonPass.draw(cam);
+    if (!this.altView && pe.bombEffects) this.spiralRibbonPass.draw(cam);
     if (pe.unit) this.unitPass.drawMissiles(cam);
 
     if (pe.fx) {

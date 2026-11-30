@@ -463,6 +463,7 @@ export class UnitPass {
       // Train sub-type resolution: "Train" isn't in UNIT_ORDER.
       // Resolve to engine/carriage/loaded carriage based on trainType + loaded fields.
       if (atlasIdx === undefined && unit.unitType === UT_TRAIN) {
+        if (this.settings?.passEnabled?.trains === false) continue;
         const tt = unit.trainType;
         if (tt === TrainType.Engine || tt === TrainType.TailEngine) {
           atlasIdx = TRAIN_ENGINE_COL;

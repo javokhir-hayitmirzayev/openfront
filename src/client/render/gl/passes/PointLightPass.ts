@@ -189,6 +189,12 @@ export class PointLightPass {
 
     for (const unit of units.values()) {
       if (!unit.isActive || unit.waitTicks > 0) continue;
+      if (
+        unit.unitType === UT_TRAIN &&
+        this.settings?.passEnabled?.trains === false
+      ) {
+        continue;
+      }
       const typeIdx = this.typeToIdx.get(unit.unitType);
       if (typeIdx === undefined) continue;
       const cfg = this.typeConfigs[typeIdx];

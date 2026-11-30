@@ -266,6 +266,7 @@ export class RailroadPass {
 
   uploadRailroadState(railroadState: Uint8Array): void {
     this.liveRailroadRef = railroadState;
+    if (this.settings?.passEnabled?.railroad === false) return;
     this.railroadDirty = true;
     let any = false;
     for (let i = 0; i < railroadState.length; i++) {
@@ -321,6 +322,9 @@ export class RailroadPass {
   }
 
   updateGhostPreview(data: GhostPreviewData | null): void {
+    if (this.settings?.passEnabled?.railroad === false) {
+      data = null;
+    }
     if (
       data !== null &&
       data.ghostRailPaths === this.lastGhostRailPaths &&
@@ -400,6 +404,7 @@ export class RailroadPass {
 
   /** Draw the railroad overlay. Must be called with alpha blending enabled. */
   draw(cameraMatrix: Float32Array, zoom: number): void {
+    if (this.settings?.passEnabled?.railroad === false) return;
     const gl = this.gl;
     const rs = this.settings.railroad;
 

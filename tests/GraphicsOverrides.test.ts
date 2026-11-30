@@ -494,4 +494,24 @@ describe("applyGraphicsOverrides", () => {
     expect(s.structure.fillDarken).toBe(1.0);
     expect(s.structure.iconAlpha).toBe(0.9);
   });
+
+  test("applies trains, railroads, and bombEffects overrides", () => {
+    const s1 = gen({
+      passEnabled: { trains: false, railroads: false, bombEffects: false },
+    });
+    expect(s1.passEnabled.trains).toBe(false);
+    expect(s1.passEnabled.railroads).toBe(false);
+    expect(s1.passEnabled.railroad).toBe(false);
+    expect(s1.passEnabled.bombEffects).toBe(false);
+    expect(s1.passEnabled.falloutBloom).toBe(false);
+    expect(s1.passEnabled.falloutLight).toBe(false);
+
+    const s2 = gen({
+      passEnabled: { trains: true, railroads: true, bombEffects: true },
+    });
+    expect(s2.passEnabled.trains).toBe(true);
+    expect(s2.passEnabled.railroads).toBe(true);
+    expect(s2.passEnabled.railroad).toBe(true);
+    expect(s2.passEnabled.bombEffects).toBe(true);
+  });
 });

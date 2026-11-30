@@ -153,6 +153,20 @@ export function applyGraphicsOverrides(
     settings.passEnabled.territoryPatterns =
       overrides.passEnabled.territoryPatterns;
   }
+  if (overrides.passEnabled?.trains !== undefined) {
+    settings.passEnabled.trains = overrides.passEnabled.trains;
+  }
+  if (overrides.passEnabled?.railroads !== undefined) {
+    settings.passEnabled.railroad = overrides.passEnabled.railroads;
+    settings.passEnabled.railroads = overrides.passEnabled.railroads;
+  }
+  if (overrides.passEnabled?.bombEffects !== undefined) {
+    settings.passEnabled.bombEffects = overrides.passEnabled.bombEffects;
+    if (!overrides.passEnabled.bombEffects) {
+      settings.passEnabled.falloutBloom = false;
+      settings.passEnabled.falloutLight = false;
+    }
+  }
   if (overrides.terrain?.backgroundColor !== undefined) {
     settings.terrain.backgroundColor = overrides.terrain.backgroundColor;
   }

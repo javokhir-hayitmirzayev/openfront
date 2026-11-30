@@ -9,11 +9,12 @@
  */
 
 import type { Config } from "@openfront/engine-lib/configuration/Config";
-import type {
-  AttackRingInput,
-  ConquestFx,
-  DeadUnitFx,
-  RendererConfig,
+import {
+  type AttackRingInput,
+  type ConquestFx,
+  type DeadUnitFx,
+  type RendererConfig,
+  UT_TRAIN,
 } from "../../../types";
 import type { RenderSettings } from "../../RenderSettings";
 import { GLContextLostError } from "../../utils/GlUtils";
@@ -146,11 +147,17 @@ export class FxPass {
 
   private spawnUnit(unit: DeadUnitFx, now: number): void {
     const typeName = unit.unitType;
+    if (typeName === UT_TRAIN && this.settings?.passEnabled?.trains === false) {
+      return;
+    }
     const x = unit.pos % this.mapW;
     const y = (unit.pos - x) / this.mapW;
 
     const nukeRadius = nukeExplosionRadius(this.settings.fx, typeName);
     if (nukeRadius !== undefined) {
+      if (this.settings?.passEnabled?.bombEffects === false) {
+        return;
+      }
       if (unit.reachedTarget) {
         this.spritePass.spawnFxForUnit(unit, now);
         this.shockwavePass.pushNukeShockwave(x, y, nukeRadius, unit.explosion);

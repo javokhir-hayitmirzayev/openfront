@@ -449,6 +449,39 @@ export class GraphicsAdvancedSettings extends LitElement {
     this.patchPerformance({ reduceHudBlur: event.detail.checked });
   }
 
+  private currentShowTrains(): boolean {
+    return (
+      this.userSettings.graphicsOverrides().passEnabled?.trains ??
+      renderDefaults.passEnabled.trains
+    );
+  }
+
+  private onToggleShowTrains() {
+    this.patchPassEnabled({ trains: !this.currentShowTrains() });
+  }
+
+  private currentShowRailroads(): boolean {
+    return (
+      this.userSettings.graphicsOverrides().passEnabled?.railroads ??
+      renderDefaults.passEnabled.railroads
+    );
+  }
+
+  private onToggleShowRailroads() {
+    this.patchPassEnabled({ railroads: !this.currentShowRailroads() });
+  }
+
+  private currentBombEffects(): boolean {
+    return (
+      this.userSettings.graphicsOverrides().passEnabled?.bombEffects ??
+      renderDefaults.passEnabled.bombEffects
+    );
+  }
+
+  private onToggleBombEffects() {
+    this.patchPassEnabled({ bombEffects: !this.currentBombEffects() });
+  }
+
   // ---- Lighting ----
 
   private currentAmbientLevel(): number {
@@ -1133,6 +1166,30 @@ export class GraphicsAdvancedSettings extends LitElement {
         id="reduce-hud-blur-toggle"
         .checked=${this.currentReduceHudBlur()}
         @change=${this.onToggleReduceHudBlur}
+      ></setting-toggle>
+
+      <setting-toggle
+        label=${translateText("graphics_setting.show_trains_label")}
+        description=${translateText("graphics_setting.show_trains_desc")}
+        id="show-trains-toggle"
+        .checked=${this.currentShowTrains()}
+        @change=${this.onToggleShowTrains}
+      ></setting-toggle>
+
+      <setting-toggle
+        label=${translateText("graphics_setting.show_railroads_label")}
+        description=${translateText("graphics_setting.show_railroads_desc")}
+        id="show-railroads-toggle"
+        .checked=${this.currentShowRailroads()}
+        @change=${this.onToggleShowRailroads}
+      ></setting-toggle>
+
+      <setting-toggle
+        label=${translateText("graphics_setting.bomb_effects_label")}
+        description=${translateText("graphics_setting.bomb_effects_desc")}
+        id="bomb-effects-toggle"
+        .checked=${this.currentBombEffects()}
+        @change=${this.onToggleBombEffects}
       ></setting-toggle>
 
       <!-- 💡 Lighting -->
